@@ -25,7 +25,7 @@ func info() -> GameInfo:
 	var i := GameInfo.new()
 	i.id = "beatride"
 	i.title = "BeatRide"
-	i.how_to = "Turn resistance to select a lane. Match its cadence to lock in each pulse."
+	i.how_to = "Turn resistance to select a lane. Match cadence and power for bonus points."
 	i.supports = ["minutes", "open"]
 	i.roles = [] # Song sessions are not randomly inserted into workout circuits.
 	i.tracker_mode = "off"
@@ -140,7 +140,7 @@ func _on_frame(delta: float) -> void:
 		var points := logic.advance(clock,InputBus.cadence,InputBus.resistance,InputBus.power,valid)
 		award(points)
 		last_valid = valid
-		message = "Hold the glowing lane • match the displayed RPM" if valid else "Bike sensors offline"
+		message = "Match the lane • cadence and power earn bonuses" if valid else "Bike sensors offline"
 		if clock >= float(chart.duration)-0.02:
 			_next_or_finish()
 	_update_stats()

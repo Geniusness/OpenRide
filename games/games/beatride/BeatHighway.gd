@@ -60,13 +60,14 @@ func _draw() -> void:
 	if rules == null:
 		return
 	var notes: Array = chart.get("notes",[])
-	var trail := 4.8
-	for j in range(rules.index, mini(notes.size(),rules.index+60)):
+	var trail := 3.6
+	var end := rules.index
+	while end < mini(notes.size(),rules.index+60) and float(notes[end].t)-clock <= trail:
+		end += 1
+	for j in range(end-1,rules.index-1,-1):
 		var note: Dictionary = notes[j]
 		var ahead := float(note.t) - clock
 		var hold := float(note.hold)
-		if ahead > trail:
-			break
 		if ahead + hold < -rules.window:
 			continue
 		var z := clampf(1.0-ahead/trail,0,1)
@@ -76,13 +77,13 @@ func _draw() -> void:
 			var tail := clampf(1.0-(ahead+hold)/trail,0,1)
 			_quad(lane_coord-0.24,lane_coord+0.24,tail,z,Color(c,0.55))
 		var center := _p(lane_coord,z)
-		var width := lerpf(19,82,z)
-		var height := lerpf(8,27,z)
+		var width := lerpf(18,76,z)
+		var height := lerpf(5,17,z)
 		var poly := PackedVector2Array([center+Vector2(-width,0),center+Vector2(-width*0.7,-height),center+Vector2(width*0.7,-height),center+Vector2(width,0),center+Vector2(width*0.7,height),center+Vector2(-width*0.7,height)])
 		draw_colored_polygon(poly,Color(c,0.92))
 		draw_polyline(PackedVector2Array([poly[0],poly[1],poly[2],poly[3],poly[4],poly[5],poly[0]]),Color.WHITE,2,true)
-		if z > 0.4:
-			_label(center+Vector2(0,7),"%d" % int(rules.target_rpm(note)),int(lerpf(18,29,z)),ink,true)
+		if z > 0.55:
+			_label(center+Vector2(0,6),"%d" % int(rules.target_rpm(note)),int(lerpf(15,23,z)),ink,true)
 	var position := _p(rules.lane+0.5,1)
 	draw_arc(position,42,0,TAU,48,Color(accent,0.28),14,true)
 	draw_arc(position,35,0,TAU,48,accent,5,true)
@@ -92,6 +93,10 @@ func _draw() -> void:
 	_label(Vector2(230,285),"COMBO",21,Color("a4b3c8"))
 	_label(Vector2(230,344),"×%d" % rules.combo,58,Color.WHITE)
 	_label(Vector2(230,385),rules.last_result,25,accent)
+	if rules.index < notes.size():
+		var next: Dictionary = notes[rules.index]
+		_label(Vector2(230,440),"NEXT LANE  %d" % (int(next.lane)+1),24,Color(palette[int(next.lane)+2]))
+		_label(Vector2(230,475),"TARGET  %d RPM" % int(rules.target_rpm(next)),22,Color("a4b3c8"))
 	_label(Vector2(1510,285),"ACCURACY",21,Color("a4b3c8"))
 	_label(Vector2(1510,344),"%d%%" % roundi(rules.accuracy()*100),54,Color.WHITE)
 	_label(Vector2(1510,385),"POWER BONUS ≥ %d W" % int(rules.target_power),19,accent)

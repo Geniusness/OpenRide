@@ -38,6 +38,7 @@ static func parse_track(raw: Variant, folder: String = "") -> Dictionary:
 	var clean: Array[Dictionary] = []
 	var previous_time := -3.0
 	var previous_lane := -1
+	var lane_since := 0.0
 	for n in notes:
 		if not n is Dictionary or not number(n.get("t")) or not number(n.get("lane")):
 			return {"error": "Invalid note: " + raw.title}
@@ -51,8 +52,10 @@ static func parse_track(raw: Variant, folder: String = "") -> Dictionary:
 			return {"error": "Invalid cadence or sustain: " + raw.title}
 		if not clean.is_empty() and t < float(clean.back().t) + float(clean.back().hold):
 			return {"error": "Overlapping sustain: " + raw.title}
-		if previous_lane != -1 and lane != previous_lane and t - previous_time < 1.5:
-			return {"error": "Lane changes must have at least 1.5 seconds between notes: " + raw.title}
+		if previous_lane != lane:
+			if previous_lane != -1 and t - lane_since < 1.5:
+				return {"error": "Resistance lanes must last at least 1.5 seconds: " + raw.title}
+			lane_since = t
 		clean.append({"t": t, "lane": lane, "rpm": float(rpm), "hold": float(hold)})
 		previous_time = t
 		previous_lane = lane
@@ -75,6 +78,6 @@ static func demo() -> Dictionary:
 	var notes: Array[Dictionary] = []
 	var lanes := [2, 1, 0, 1, 2, 3, 4, 3, 2, 1, 2, 3, 2, 1, 0]
 	for phrase in lanes.size():
-		for n in 3:
-			notes.append({"t": 3.0 + phrase * 6.0 + n * 1.5, "lane": lanes[phrase], "rpm": 75.0 + (phrase % 3) * 5.0, "hold": 1.0 if n == 2 else 0.0})
+		for n in 8:
+			notes.append({"t": 3.0 + phrase * 6.0 + n * 0.75, "lane": lanes[phrase], "rpm": 75.0 + (phrase % 3) * 5.0, "hold": 0.5 if n == 4 else 0.0})
 	return {"title": "Training circuit", "artist": "Silent practice", "duration": 94.0, "notes": notes, "audio": ""}

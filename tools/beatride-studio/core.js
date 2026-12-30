@@ -82,33 +82,34 @@
     const rpm=Number(settings.rpm??clamp(Math.round(bpm/2),50,110));
     const difficulty=settings.difficulty||"standard";
     if(!Number.isFinite(bpm)||bpm<40||bpm>240||!Number.isFinite(phase)||Math.abs(phase)>12||!Number.isFinite(rpm)||rpm<50||rpm>110)throw Error("BPM 40–240, offset ±12 s, cadence 50–110 RPM required.");
-    const beat=60/bpm, phrase=(difficulty==="easy"?24:difficulty==="hard"?8:16);
+    const beat=60/bpm, baseStep=difficulty==="easy"?4:difficulty==="hard"?1:2;
+    // Every other beat is the default. On exceptionally long tracks coarsen
+    // the grid to fit the game's bounded chart size.
+    const step=baseStep*Math.max(1,Math.ceil(duration/(beat*baseStep*7200)));
+    const phrase=Math.ceil(Math.max(difficulty==="easy"?16:8, 1.65/beat)/step)*step;
     const span=phrase*beat;
-    // More frequent notes on energetic blocks, with gradual lane movement.
     const starts=[];
-    for(let at=phase+Math.ceil((Math.min(4,duration*.22)-phase)/beat)*beat;at<duration-.55;at+=span)starts.push(at);
+    // Start on the selected beat grid after a brief lead-in; keep a tail for
+    // the final hit judgement. Lane changes occur per phrase, not per pulse.
+    const first=phase+Math.ceil((Math.min(2,duration*.22)-phase)/beat)*beat;
+    for(let at=first;at<duration-.75;at+=span)starts.push(at);
     if(!starts.length)starts.push(.5);
     const avg=(v,start,end)=>{if(!v?.length)return 0;let sum=0,n=0;for(let i=Math.max(0,Math.floor(start*analysis.hz));i<Math.min(v.length,Math.ceil(end*analysis.hz));i++){sum+=v[i];n++;}return sum/Math.max(n,1);};
     const energy=starts.map(at=>.55*avg(analysis.energy,at,at+span)+.3*avg(analysis.bass,at,at+span)+.15*avg(analysis.onset,at,at+span));
-    const sorted=[...energy].sort((a,b)=>a-b);
-    const med=median(energy), notes=[];let lane=2;
+    const sorted=[...energy].sort((a,b)=>a-b), med=median(energy);
+    const flat=energy.every(x=>Math.abs(x-med)<1e-8);
+    const notes=[];let lane=2;
     for(let i=0;i<starts.length;i++){
       const at=starts[i],activity=energy[i];
-      let level=energy.every(x=>Math.abs(x-med)<1e-8)?2:clamp(Math.floor(5*sorted.filter(x=>x<activity).length/Math.max(1,sorted.length)),0,4);
+      let level=flat?2:clamp(Math.floor(5*sorted.filter(x=>x<activity).length/Math.max(1,sorted.length)),0,4);
       if(i===0||i===starts.length-1)level=Math.min(level,1);
       lane+=Math.sign(level-lane);
-      const step=difficulty==="easy"?8:difficulty==="hard"?2:4;
-      const offsets=[0];for(let k=step;k<phrase;k+=step){
-        // Preserve at least 1.5s before the next possible lane transition.
-        if((phrase-k)*beat>=1.65&&(difficulty==="hard"||activity>=med||k%8===0))offsets.push(k);
-      }
-      for(let j=0;j<offsets.length;j++){
-        const when=round(at+offsets[j]*beat);
-        if(when<.5||when>=duration-.15)continue;
-        const next=j+1<offsets.length?at+offsets[j+1]*beat:(starts[i+1]??duration);
-        const previous=notes.at(-1);
-        if(previous&&lane!==previous.lane&&when-previous.t<1.5)continue;
-        const hold=j===offsets.length-1&&next-when>1.8?round(Math.min(beat*4,next-when-.25,12)):0;
+      for(let k=0;k<phrase;k+=step){
+        const when=round(at+k*beat);
+        if(when<.5||when>duration-.75||notes.length>=7200)continue;
+        // Occasional short sustain between pulses rather than a long empty gap.
+        const hold=(difficulty!=="hard"&&i%4===2&&k===step&&k+step<phrase&&activity<med)
+          ?round(Math.min(step*beat*.7, duration-when-.25)):0;
         notes.push({t:when,lane,rpm,hold});
       }
     }
@@ -121,11 +122,15 @@
     if(!Number.isFinite(track.duration)||track.duration<4||track.duration>3600)throw Error("Track duration must be 4–3600 seconds.");
     if(typeof track.audio!=="string"||!/^[^/\\:]+\.(mp3|ogg|wav)$/i.test(track.audio))throw Error("Audio must be a local MP3, OGG or WAV filename.");
     if(!Array.isArray(track.notes)||!track.notes.length||track.notes.length>7200)throw Error("A chart requires 1–7200 notes.");
-    let prev;
+    let prev,laneSince=0;
     for(const [i,n] of track.notes.entries()){
       const h=n.hold??0;
       if(![n.t,n.lane,n.rpm,h].every(Number.isFinite)||n.t<.5||n.t>=track.duration||!Number.isInteger(n.lane)||n.lane<0||n.lane>4||n.rpm<50||n.rpm>110||h<0||h>12||n.t+h>track.duration)throw Error("Invalid note "+(i+1)+".");
-      if(prev&&(n.t<=prev.t||n.t<prev.t+(prev.hold??0)||(n.lane!==prev.lane&&n.t-prev.t<1.5)))throw Error("Note "+(i+1)+": overlapping or unsorted notes, or lane change under 1.5 seconds.");
+      if(prev&&(n.t<=prev.t||n.t<prev.t+(prev.hold??0)))throw Error("Note "+(i+1)+": overlapping or unsorted notes.");
+      if(!prev||n.lane!==prev.lane){
+        if(prev&&n.t-laneSince<1.5)throw Error("Note "+(i+1)+": resistance lanes must last at least 1.5 seconds.");
+        laneSince=n.t;
+      }
       prev=n;
     }
     return true;

@@ -63,6 +63,8 @@ func _ready() -> void:
 		call_deferred("_smoke_scene")
 	elif "--beatride-audio-smoke" in OS.get_cmdline_user_args():
 		call_deferred("_smoke_audio")
+	elif "--beatride-manual-smoke" in OS.get_cmdline_user_args():
+		call_deferred("_smoke_manual")
 
 func _label(text: String, size: int, color := Color("e5eefc")) -> Label:
 	var label := Label.new()
@@ -125,7 +127,7 @@ func _build_ui() -> void:
 	top.size = Vector2(1780,70)
 	top.add_theme_constant_override("separation",24)
 	hud.add_child(top)
-	var brand := _label("BEATRIDE / DESKTOP",31,Color("56e7d9"))
+	var brand := _label("BEATRIDE / DESKTOP 0.3",31,Color("56e7d9"))
 	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(brand)
 	source_label = _label("SIMULATED RIDER",24,Color("a1b3ce"))
@@ -145,7 +147,7 @@ func _build_ui() -> void:
 	bottom.add_child(score_label)
 	effort_label = _label("0 RPM   ·   35%   ·   0 W",30)
 	bottom.add_child(effort_label)
-	transport_label = _label("1–5 lanes   ·   ↑ ↓ cadence",23,Color("a1b3ce"))
+	transport_label = _label("1–5 lanes   ·   ↑ ↓ cadence bonus",23,Color("a1b3ce"))
 	bottom.add_child(transport_label)
 	menu_panel = PanelContainer.new()
 	menu_panel.position = Vector2(445,225)
@@ -262,6 +264,7 @@ func _start() -> void:
 		_update_menu()
 		return
 	menu_panel.hide()
+	get_viewport().gui_release_focus()
 	state = "playing"
 	pause_button.disabled = false
 	auto_button.disabled = false
@@ -328,26 +331,36 @@ func _refresh_auto() -> void:
 	source_label.text = "AUTO DEMO · SIMULATED" if rider.automatic else "KEYBOARD · SIMULATED"
 	auto_button.text = "Manual · A" if rider.automatic else "Auto · A"
 
-func _unhandled_key_input(event: InputEvent) -> void:
+func _input(event: InputEvent) -> void:
+	# Handle gameplay keys before Control focus/navigation can consume them.
 	if not event is InputEventKey or not event.pressed or file_picker.visible:
 		return
+	if state not in ["playing","paused","results"]:
+		return
 	if event.keycode == KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
 		_show_menu()
 		return
 	if state not in ["playing","paused"]:
 		return
 	if not event.echo and event.keycode == KEY_P:
+		get_viewport().set_input_as_handled()
 		_toggle_pause()
 	elif not event.echo and event.keycode == KEY_A:
+		get_viewport().set_input_as_handled()
 		_toggle_auto()
 	elif state == "playing":
+		var handled := true
 		match event.keycode:
 			KEY_BRACKETLEFT,KEY_LEFT: rider.automatic=false; rider.adjust_resistance(-1)
 			KEY_BRACKETRIGHT,KEY_RIGHT: rider.automatic=false; rider.adjust_resistance(1)
 			KEY_UP,KEY_EQUAL,KEY_KP_ADD: rider.automatic=false; rider.adjust_rpm(2)
 			KEY_DOWN,KEY_MINUS,KEY_KP_SUBTRACT: rider.automatic=false; rider.adjust_rpm(-2)
 			KEY_1,KEY_2,KEY_3,KEY_4,KEY_5: rider.automatic=false; rider.set_lane(rules,event.keycode-KEY_1)
-		_refresh_auto()
+			_: handled = false
+		if handled:
+			get_viewport().set_input_as_handled()
+			_refresh_auto()
 
 func _process(delta: float) -> void:
 	if state != "playing":
@@ -360,7 +373,7 @@ func _process(delta: float) -> void:
 	rider.step(rules,delta)
 	rules.advance(clock,rider.rpm,rider.resistance,rider.watts,true)
 	highway.clock = clock
-	highway.status = "Auto rider · following chart" if rider.automatic else "Match the glowing lane and cadence"
+	highway.status = "Auto rider · following chart" if rider.automatic else "Steer to the next lane · cadence and power are bonuses"
 	highway.score = total_score + roundi(rules.earned)
 	highway.queue_redraw()
 	score_label.text = "SCORE  %d" % highway.score
@@ -443,4 +456,44 @@ func _smoke_audio() -> void:
 	_show_menu()
 	await get_tree().create_timer(.2).timeout
 	print("Local audio scene: playback clock, pause/resume, playlist handoff passed")
+	get_tree().quit()
+
+
+func _smoke_manual() -> void:
+	if tracks.is_empty():
+		printerr("Manual smoke requires a local chart.")
+		get_tree().quit(1)
+		return
+	songs.select(1)
+	auto_box.button_pressed = false
+	_start()
+	if state != "playing":
+		printerr("Manual smoke failed to start.")
+		get_tree().quit(1)
+		return
+	# The first track targets 62 RPM while desktop manual defaults to 80 RPM.
+	# Send real resistance-key events, leave cadence untouched.
+	var target := int(rules.notes[0].lane)
+	var diff := (target-2)*4
+	for n in absi(diff):
+		var press := InputEventKey.new()
+		press.keycode = KEY_BRACKETLEFT if diff < 0 else KEY_BRACKETRIGHT
+		press.pressed = true
+		Input.parse_input_event(press)
+		await get_tree().process_frame
+		var release := press.duplicate() as InputEventKey
+		release.pressed = false
+		Input.parse_input_event(release)
+	var deadline := Time.get_ticks_msec() + 8000
+	while clock < float(rules.notes[0].t)+.12 and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	if rider.automatic or rider.rpm != 80.0 or rules.hits < 1 or rules.earned <= 0:
+		printerr("Manual lane did not score: ",rules.hits," hits; ",rules.earned," points; RPM=",rider.rpm," resistance=",rider.resistance," lane=",rules.lane," target lane=",target," clock=",clock," first time=",rules.notes[0].t," index=",rules.index)
+		_show_menu()
+		await get_tree().create_timer(.2).timeout
+		get_tree().quit(1)
+		return
+	print("Manual keyboard lane scored at unchanged 80 RPM: ", rules.earned, " points")
+	_show_menu()
+	await get_tree().create_timer(.2).timeout
 	get_tree().quit()

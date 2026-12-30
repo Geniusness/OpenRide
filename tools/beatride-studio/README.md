@@ -32,7 +32,7 @@ Open http://127.0.0.1:8765/ and leave the server running while using Studio.
 3. Preview using Play, seek, overview and zoom. If the estimated grid is off,
    enter BPM, grid offset and cadence yourself. **Analyze audio** recalculates
    the estimates without changing existing notes. **Generate chart** replaces
-   the current song's chart with Easy, Standard or Hard note density. It will
+   the current song's chart with Easy (every fourth beat), Standard (every other beat) or Hard (every beat) density. Lane changes occur on longer musical blocks, not every pulse. Very long charts may use a coarser grid to stay within limits. It will
    ask before overwriting existing edits.
 4. Click a note or navigate Previous/Next to edit its time, lane, target RPM,
    or hold length. Click a blank grid spot or enter values to add a note.

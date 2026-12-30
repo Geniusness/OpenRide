@@ -18,6 +18,7 @@ var ftp := 150.0
 var last_time := -1.0
 var hold_good := 0.0
 var hold_elapsed := 0.0
+var hold_cadence_good := 0.0
 var hold_started := false
 var lane := 2
 var target_power := 0.0
@@ -89,8 +90,15 @@ func advance(t: float, rpm: float, resistance: float, watts: float, valid: bool)
 		var n: Dictionary = notes[index]
 		var at := float(n.t)
 		var hold := float(n.hold)
-		var match_input := lane == int(n.lane) and absf(rpm - target_rpm(n)) <= rpm_tolerance and rpm >= 35.0 and absf(resistance - resistance_center) <= 10.6
-		if t < at - window:
+		# Steering is the primary scoring action; keeping the cadence in range
+		# and reaching target power add bonuses rather than silently rejecting hits.
+		var match_input := lane == int(n.lane) and rpm >= 35.0 and absf(resistance - resistance_center) <= 10.6
+		var cadence_match := absf(rpm - target_rpm(n)) <= rpm_tolerance
+		# Nearby pulses must not be blocked behind an expired earlier note.
+		var hit_window := window
+		if index+1 < notes.size():
+			hit_window = minf(window,maxf(0.08,(float(notes[index+1].t)-at)*0.8))
+		if t < at - hit_window:
 			break
 		if hold > 0.0:
 			if t >= at and t <= at + hold:
@@ -98,13 +106,15 @@ func advance(t: float, rpm: float, resistance: float, watts: float, valid: bool)
 				hold_elapsed += dt
 				if match_input:
 					hold_good += dt
+					if cadence_match:
+						hold_cadence_good += dt
 			if t < at + hold:
 				break
 			var cleared := hold_started and hold_elapsed >= hold * 0.70 and hold_good >= hold * 0.65
-			points += _judge(cleared, hold_good >= hold * 0.9, watts)
-		elif t >= at and t <= at + window and match_input:
-			points += _judge(true, absf(t - at) <= window * 0.4, watts)
-		elif t > at + window:
+			points += _judge(cleared, hold_good >= hold * 0.9, watts, hold_cadence_good >= hold * 0.65)
+		elif t >= at and t <= at + hit_window and match_input:
+			points += _judge(true, absf(t - at) <= hit_window * 0.4, watts, cadence_match)
+		elif t > at + hit_window:
 			points += _judge(false, false, watts)
 		else:
 			break
@@ -116,19 +126,20 @@ func advance(t: float, rpm: float, resistance: float, watts: float, valid: bool)
 func _reset_hold() -> void:
 	hold_good = 0.0
 	hold_elapsed = 0.0
+	hold_cadence_good = 0.0
 	hold_started = false
 
-func _judge(hit: bool, perfect: bool, watts: float) -> float:
+func _judge(hit: bool, perfect: bool, watts: float, cadence_match := true) -> float:
 	var points := 0.0
 	if hit:
 		hits += 1
 		combo += 1
 		best_combo = maxi(combo, best_combo)
-		last_result = "LOCKED" if perfect else "HIT"
+		last_result = ("BEAT LOCK" if perfect else "CADENCE HIT") if cadence_match else "LANE HIT"
 		var multiplier := 1.0 + minf(3.0, floorf(combo / 8.0) * 0.5)
 		# Small bounded power bonus, never a requirement to play or a reason to exceed one's targets.
 		var bonus := 15.0 if watts >= target_power else 0.0
-		points = ((100.0 if perfect else 75.0) + bonus) * multiplier
+		points = ((80.0 if perfect else 55.0) + (20.0 if cadence_match else 0.0) + bonus) * multiplier
 	else:
 		misses += 1
 		combo = 0

@@ -5,7 +5,7 @@ BeatRide is an original mini-game within OpenRide, not a clone of another game's
 ## How to play
 1. Enter Games > BeatRide. Select music source, theme, and one song or playlist.
 2. Under More options, select difficulty mode, workout intensity and a comfortable resistance center; the existing Easy/Standard/Hard selector controls game difficulty.
-3. Keep resistance within the five adjacent four-point bands, shown at the hit line. Target cadence appears on each pulse. Hold notes require staying within the lane and cadence band. Power above a modest FTP-relative target earns a bounded bonus; there is no extra reward for exceeding it.
+3. Keep resistance within the five adjacent four-point bands, shown at the hit line. Target cadence appears on each pulse. Correct steering while actively pedaling earns base points. Hold notes require staying in the lane. Matching cadence and reaching a modest FTP-relative power target add bounded bonuses rather than blocking lane scoring.
 4. Start with **Silent practice** to test without needing a music library. On desktop, use OpenRide's existing [ / ] keys for resistance, +/- for cadence, P for pause and Esc to end. For one song, choose Open length to avoid a timed hard stop. A playlist session can end when the rider chooses.
 
 The three themes are Neon festival, Retro arcade and Performance. The three difficulty modes are Separate (independent workout intensity and timing), Combined (Easy/Standard/Hard also selects intensity), and Adaptive (adjusts timing/cadence tolerance, not physical effort). Settings are stored per rider by OpenRide's GameOptions.
@@ -42,13 +42,13 @@ Use OpenRide's Games hub and select BeatRide. Example manifest with an illustrat
   ]
 }
 ```
-Notes use seconds, lane 0–4, cadence 50–110 RPM, optional hold length in seconds. Titles and artists must match media metadata (case-insensitive), and the source duration must be within two seconds of the chart. A library may omit audio for external playback; no file is fetched. Lane changes need at least 1.5 seconds between notes; overlapping holds, invalid numbers and paths are rejected. Track IDs and version-specific matching or calibration will need a more robust library manager.
+Notes use seconds, lane 0–4, cadence 50–110 RPM, optional hold length in seconds. Titles and artists must match media metadata (case-insensitive), and the source duration must be within two seconds of the chart. A library may omit audio for external playback; no file is fetched. Resistance lane runs must last at least 1.5 seconds before another lane change; repeated pulses inside a lane can be substantially closer; overlapping holds, invalid numbers and paths are rejected. Track IDs and version-specific matching or calibration will need a more robust library manager.
 
 ## Development decisions and limitations
 - Use a lightweight 2D procedural track and isolated rules rather than forking Cadence Karaoke's 3D scene/audio engine. This keeps original art, low GPU complexity and the existing framework.
 - Add only a new game/catalog entry and additive music metadata; preserve existing games, sensor code, recording, and upstream license.
 - No automatic resistance or multiplayer. Keep the game out of random circuits (custom plans can still include it).
-- Score is a prototype; tuning, per-song leaderboards and adaptive-rider calibration are pending. Stars and game results use the existing OpenRide scoring system, not a normalized per-song high-score database.
+- Score is a prototype; denser charts award more points per minute and star threshold tuning, per-song leaderboards and adaptive-rider calibration are pending. Stars and game results use the existing OpenRide scoring system, not a normalized per-song high-score database.
 - BeatRide Studio now provides local batch audio analysis, a chart generator/editor, playback preview, and playlist export. See [Studio instructions](../tools/beatride-studio/README.md). Android Storage Access Framework importing, accessible source switching, per-song bests and real-device verification remain next milestones.
 - Full OpenRide clone/build unavailable in this execution environment (GitHub direct Git transport restricted); original files are edited through the GitHub connector. Only a focused Godot 4.8 harness and pure rules checks were executed. The actual pinned Godot 4.7.2 project, Kotlin compilation, visual rendering and hardware/media-session behavior still need validation. Nothing was installed on a bike.
 
