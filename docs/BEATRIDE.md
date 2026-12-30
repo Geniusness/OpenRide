@@ -52,6 +52,10 @@ Notes use seconds, lane 0–4, cadence 50–110 RPM, optional hold length in sec
 - BeatRide Studio now provides local batch audio analysis, a chart generator/editor, playback preview, and playlist export. See [Studio instructions](../tools/beatride-studio/README.md). Android Storage Access Framework importing, accessible source switching, per-song bests and real-device verification remain next milestones.
 - Full OpenRide clone/build unavailable in this execution environment (GitHub direct Git transport restricted); original files are edited through the GitHub connector. Only a focused Godot 4.8 harness and pure rules checks were executed. The actual pinned Godot 4.7.2 project, Kotlin compilation, visual rendering and hardware/media-session behavior still need validation. Nothing was installed on a bike.
 
+## Desktop simulator
+
+[BeatRide Desktop](../tools/beatride-desktop/README.md) is an isolated Windows-friendly Godot test harness using the same chart parser, rules and note highway, with keyboard controls and an automatic rider. It can load the existing Studio playlist, play local music, switch themes, test timing settings and show song results. It does not require the Android bridge and does not connect to a physical bike. Build the downloadable source package with `python tools/beatride-desktop/build.py --output BeatRide-Desktop.zip`.
+
 ## Focused test
 ```sh
 godot --headless --path games --script res://tests/beatride/beatride_smoke.gd

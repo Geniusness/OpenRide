@@ -1,0 +1,75 @@
+# BeatRide Desktop
+Original standalone Godot simulator for the BeatRide mini-game. The simulator uses the exact same
+`BeatChart.gd`, `BeatLogic.gd` and `BeatHighway.gd` files as OpenRide, with a desktop-only adapter.
+It does not use OpenRide's Android bridge, connect to a bike, transmit telemetry or control resistance.
+
+## Windows: first run
+
+1. Extract the **BeatRide Desktop** ZIP into a normal writable folder.
+2. Download the **standard** Windows edition of Godot 4.7 or 4.8 from
+   https://godotengine.org/download/windows/ (no .NET version needed).
+   Extract the Godot download. Copy its regular Godot executable into the
+   extracted BeatRide Desktop folder, next to `launch.cmd`. You can also
+   drag an existing Godot executable onto `launch.cmd`.
+3. Double-click `launch.cmd` to import and run the game. First launch
+   can take a little longer while Godot indexes the scripts.
+4. Choose **Silent training circuit** to start without music. Or select
+   a local song and enable **Continuous playlist** to play from the selected
+   song onward. **Automatic rider (demo)** follows notes for you.
+
+The launcher supports a Godot executable on PATH too. If Windows blocks
+execution, inspect the downloaded files and run only software you trust.
+No administrator privileges are needed.
+
+## Music
+
+Open the included BeatRideStudio.html in Chrome or Edge to generate or edit charts.
+Put your own local MP3, OGG or WAV files alongside a version-1
+`library.json` from BeatRide Studio in the `music` folder, or choose
+**Open library…** to browse to the manifest elsewhere. The songs must be
+beside the manifest with the exact filenames. No songs are included in the
+source or generic package. The user-specific test package may contain a
+private playlist manifest, but not the audio files.
+
+## Controls
+
+- **1–5**: jump to a resistance lane for quick testing.
+- **[ / ]** or left/right: change resistance one percentage point.
+- **Up/down** or **+ / −**: change simulated cadence.
+- **A**: toggle automatic demonstration. Manually changing resistance
+  or cadence automatically switches to keyboard mode.
+- **P**: pause/resume. **Esc**: return to the menu.
+
+Select any of the three visual themes and independent workout and game
+difficulty settings before starting. Scores, combo and accuracy use the
+shared BeatRide rules. Simulated wattage is a fictional effort signal and
+must not be used for real workout calibration. Automatic demonstration
+does not represent a real effort or personal-best result.
+
+## Developers
+
+From the repository root:
+```sh
+python tools/beatride-desktop/build.py --output BeatRide-Desktop.zip
+```
+Extract it, then import `game/project.godot` with Godot or use:
+
+```sh
+godot --headless --editor --import --path "/path/BeatRide Desktop/game"
+godot --path "/path/BeatRide Desktop/game"
+```
+Optional overrides and focused checks:
+```sh
+godot --path "/path/BeatRide Desktop/game" -- --beatride-library=/absolute/path/library.json
+godot --headless --path "/path/BeatRide Desktop/game" --script test_desktop.gd
+godot --headless --path "/path/BeatRide Desktop/game" -- --beatride-smoke
+```
+The local audio smoke check requires two or more MP3 songs and a manifest:
+```sh
+godot --headless --path "/path/BeatRide Desktop/game" -- "--beatride-library=/absolute/path/library.json" --beatride-audio-smoke
+```
+
+The standalone simulator is a development harness, not a replacement for the
+OpenRide application. Physical hardware, Android release build, and actual
+Windows visual rendering remain unverified. The packaged source is not a
+compiled Windows executable; your local Godot installation runs it.
