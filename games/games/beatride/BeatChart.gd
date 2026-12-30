@@ -78,6 +78,7 @@ static func demo() -> Dictionary:
 	var notes: Array[Dictionary] = []
 	var lanes := [2, 1, 0, 1, 2, 3, 4, 3, 2, 1, 2, 3, 2, 1, 0]
 	for phrase in lanes.size():
-		for n in 8:
+		# Practice also leaves time to turn the knob before a lane change.
+		for n in (5 if phrase+1 < lanes.size() and lanes[phrase] != lanes[phrase+1] else 8):
 			notes.append({"t": 3.0 + phrase * 6.0 + n * 0.75, "lane": lanes[phrase], "rpm": 75.0 + (phrase % 3) * 5.0, "hold": 0.5 if n == 4 else 0.0})
 	return {"title": "Training circuit", "artist": "Silent practice", "duration": 94.0, "notes": notes, "audio": ""}

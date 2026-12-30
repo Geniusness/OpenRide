@@ -42,7 +42,7 @@ Use OpenRide's Games hub and select BeatRide. Example manifest with an illustrat
   ]
 }
 ```
-Notes use seconds, lane 0–4, cadence 50–110 RPM, optional hold length in seconds. Titles and artists must match media metadata (case-insensitive), and the source duration must be within two seconds of the chart. A library may omit audio for external playback; no file is fetched. Resistance lane runs must last at least 1.5 seconds before another lane change; repeated pulses inside a lane can be substantially closer; overlapping holds, invalid numbers and paths are rejected. Track IDs and version-specific matching or calibration will need a more robust library manager.
+Notes use seconds, lane 0–4, cadence 50–110 RPM, optional hold length in seconds. Titles and artists must match media metadata (case-insensitive), and the source duration must be within two seconds of the chart. A library may omit audio for external playback; no file is fetched. Resistance lane runs must last at least 1.5 seconds before another lane change; repeated pulses inside a lane can be substantially closer. Studio-generated charts reserve at least 2.5 seconds of clear space before each new lane; the highway shows a transition countdown; overlapping holds, invalid numbers and paths are rejected. Track IDs and version-specific matching or calibration will need a more robust library manager.
 
 ## Development decisions and limitations
 - Use a lightweight 2D procedural track and isolated rules rather than forking Cadence Karaoke's 3D scene/audio engine. This keeps original art, low GPU complexity and the existing framework.

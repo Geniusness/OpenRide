@@ -77,6 +77,18 @@
     });
     return {bpm:round(best),phase:round(phase),confidence:clamp(top.score,0,1),hz,energy,bass,onset,wave};
   }
+  // Remove only pulses that would occupy the knob-turn interval. The first
+  // scoring marker in the next lane stays on its original musical beat.
+  function spaceTransitions(notes, seconds=2.5) {
+    if(!Number.isFinite(seconds)||seconds<1.5||seconds>5)throw Error("Transition gap must be 1.5–5 seconds.");
+    const spaced=[];
+    for(const n of notes){
+      while(spaced.length&&spaced.at(-1).lane!==n.lane
+        &&n.t-(spaced.at(-1).t+(spaced.at(-1).hold??0))<seconds-1e-7)spaced.pop();
+      spaced.push({...n});
+    }
+    return spaced;
+  }
   function generate(duration, analysis, settings={}) {
     const bpm=Number(settings.bpm??analysis.bpm), phase=Number(settings.phase??analysis.phase);
     const rpm=Number(settings.rpm??clamp(Math.round(bpm/2),50,110));
@@ -86,7 +98,11 @@
     // Every other beat is the default. On exceptionally long tracks coarsen
     // the grid to fit the game's bounded chart size.
     const step=baseStep*Math.max(1,Math.ceil(duration/(beat*baseStep*7200)));
-    const phrase=Math.ceil(Math.max(difficulty==="easy"?16:8, 1.65/beat)/step)*step;
+    const transition=2.5;
+    // Leave enough space for at least two ordinary pulses before the
+    // transition gap, with phrase boundaries aligned to musical bars.
+    const alignment=step%4===0?step:step%2===0?step*2:step*4;
+    const phrase=Math.ceil(Math.max(difficulty==="easy"?16:8,transition/beat+2*step)/alignment)*alignment;
     const span=phrase*beat;
     const starts=[];
     // Start on the selected beat grid after a brief lead-in; keep a tail for
@@ -114,7 +130,7 @@
       }
     }
     if(!notes.length)notes.push({t:.5,lane:2,rpm,hold:0});
-    return notes;
+    return spaceTransitions(notes,transition);
   }
   function validate(track){
     if(typeof track.title!=="string"||!track.title.trim())throw Error("A title is required.");
@@ -135,6 +151,6 @@
     }
     return true;
   }
-  const api={analyze,generate,validate,round,clamp};
+  const api={analyze,generate,spaceTransitions,validate,round,clamp};
   if(typeof module!=="undefined")module.exports=api;else root.BeatCore=api;
 })(typeof self!=="undefined"?self:globalThis);

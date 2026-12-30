@@ -42,7 +42,7 @@ private playlist manifest, but not the audio files.
 
 Select any of the three visual themes and independent workout and game
 difficulty settings before starting. Scores, combo and accuracy use the
-shared BeatRide rules. Steering to the correct lane while pedaling now scores independently of the displayed target cadence; cadence and power award bonuses. Standard Studio charts now mark every other beat. Simulated wattage is a fictional effort signal and
+shared BeatRide rules. Steering to the correct lane while pedaling now scores independently of the displayed target cadence; cadence and power award bonuses. Standard Studio charts mark every other beat except for lane-change gaps, with at least 2.5 seconds to adjust resistance. The highway shows a countdown when a lane change is next. Simulated wattage is a fictional effort signal and
 must not be used for real workout calibration. Automatic demonstration
 does not represent a real effort or personal-best result.
 

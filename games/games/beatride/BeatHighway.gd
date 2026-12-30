@@ -97,6 +97,9 @@ func _draw() -> void:
 		var next: Dictionary = notes[rules.index]
 		_label(Vector2(230,440),"NEXT LANE  %d" % (int(next.lane)+1),24,Color(palette[int(next.lane)+2]))
 		_label(Vector2(230,475),"TARGET  %d RPM" % int(rules.target_rpm(next)),22,Color("a4b3c8"))
+		if rules.index > 0 and int(notes[rules.index-1].lane) != int(next.lane) and float(next.t) > clock:
+			var ready := rules.lane == int(next.lane)
+			_label(Vector2(230,515),"%s  %.1fs" % ["LANE READY" if ready else "CHANGE NOW",float(next.t)-clock],24,Color(palette[int(next.lane)+2]))
 	_label(Vector2(1510,285),"ACCURACY",21,Color("a4b3c8"))
 	_label(Vector2(1510,344),"%d%%" % roundi(rules.accuracy()*100),54,Color.WHITE)
 	_label(Vector2(1510,385),"POWER BONUS ≥ %d W" % int(rules.target_power),19,accent)
