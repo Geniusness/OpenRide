@@ -428,6 +428,13 @@ data class NowPlayingMessage(
     val playing: Boolean,
     @SerialName("can_previous") val canPrevious: Boolean,
     @SerialName("can_next") val canNext: Boolean,
+    @SerialName("package_name") val packageName: String = "",
+    @SerialName("media_id") val mediaId: String = "",
+    @SerialName("duration_ms") val durationMs: Long = -1L,
+    @SerialName("position_ms") val positionMs: Long = -1L,
+    @SerialName("position_sampled_unix_ms") val positionSampledUnixMs: Long = -1L,
+    @SerialName("playback_speed") val playbackSpeed: Float = 1f,
+    @SerialName("clock_running") val clockRunning: Boolean = false,
 )
 
 /** `update_setting(key, value_json)`. */

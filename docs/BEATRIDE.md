@@ -1,0 +1,59 @@
+# BeatRide — rhythm cycling prototype (2026-12-30)
+
+BeatRide is an original mini-game within OpenRide, not a clone of another game's assets, charts or UI. OpenRide's Apache 2.0 license and notices remain intact. The design uses its Godot 4.7.2 Compatibility renderer, Game hooks, InputBus, Session and Effort scoring; it never sends resistance commands to the bike.
+
+## How to play
+1. Enter Games > BeatRide. Select music source, theme, and one song or playlist.
+2. Under More options, select difficulty mode, workout intensity and a comfortable resistance center; the existing Easy/Standard/Hard selector controls game difficulty.
+3. Keep resistance within the five adjacent four-point bands, shown at the hit line. Target cadence appears on each pulse. Hold notes require staying within the lane and cadence band. Power above a modest FTP-relative target earns a bounded bonus; there is no extra reward for exceeding it.
+4. Start with **Silent practice** to test without needing a music library. On desktop, use OpenRide's existing [ / ] keys for resistance, +/- for cadence, P for pause and Esc to end. For one song, choose Open length to avoid a timed hard stop. A playlist session can end when the rider chooses.
+
+The three themes are Neon festival, Retro arcade and Performance. The three difficulty modes are Separate (independent workout intensity and timing), Combined (Easy/Standard/Hard also selects intensity), and Adaptive (adjusts timing/cadence tolerance, not physical effort). Settings are stored per rider by OpenRide's GameOptions.
+
+## Music sources
+**Music app** (default) is designed to accompany the rider's own authorized Android music playback, including YouTube Music if its native app exposes sufficient MediaSession metadata and playback timing. Play a song in your music app, enable OpenRide notification access, and return to the game. BeatRide adds optional media identity, duration, sample timestamp, position, speed and actual-playing state to the existing bridge message. It estimates position from that sample, handles pause and buffering, and does not score unmatched tracks or unreported timing. It never downloads or captures streaming audio, strips video, bypasses subscription features or creates charts for protected streams. Device compatibility and timing remain unverified. External play/pause and next remain under the app's music controls; pausing gameplay does not automatically pause an independent external player.
+
+**Local library:** One or more authorized local MP3, OGG or WAV tracks alongside a version-1 JSON manifest; charts are user-provided or prepared offline from audio the user supplies. The local audio clock drives gameplay. A playlist advances through the manifest once. No server required. Initial file provisioning is intentionally manual, not a full Android file-import experience.
+
+**Silent practice:** Built-in original training pattern, no song or bundled music. It is a mechanical practice chart, not synchronized to any external music.
+
+## Chart library
+Default path: `user://beatride/library.json` (Godot app data directory). Desktop override:
+```sh
+godot --path games -- --beatride-library=/absolute/path/library.json
+```
+Use OpenRide's Games hub and select BeatRide. Example manifest with an illustrative *original test chart*, not a commercial song:
+```json
+{
+  "version": 1,
+  "tracks": [
+    {
+      "title": "My original track",
+      "artist": "Me",
+      "duration": 12,
+      "audio": "my-track.ogg",
+      "notes": [
+        {"t": 2.0, "lane": 2, "rpm": 80},
+        {"t": 4.0, "lane": 1, "rpm": 80},
+        {"t": 7.0, "lane": 1, "rpm": 85, "hold": 2.0},
+        {"t": 10.0, "lane": 2, "rpm": 80}
+      ]
+    }
+  ]
+}
+```
+Notes use seconds, lane 0–4, cadence 50–110 RPM, optional hold length in seconds. Titles and artists must match media metadata (case-insensitive), and the source duration must be within two seconds of the chart. A library may omit audio for external playback; no file is fetched. Lane changes need at least 1.5 seconds between notes; overlapping holds, invalid numbers and paths are rejected. Track IDs and version-specific matching or calibration will need a more robust library manager.
+
+## Development decisions and limitations
+- Use a lightweight 2D procedural track and isolated rules rather than forking Cadence Karaoke's 3D scene/audio engine. This keeps original art, low GPU complexity and the existing framework.
+- Add only a new game/catalog entry and additive music metadata; preserve existing games, sensor code, recording, and upstream license.
+- No automatic resistance or multiplayer. Keep the game out of random circuits (custom plans can still include it).
+- Score is a prototype; tuning, per-song leaderboards and adaptive-rider calibration are pending. Stars and game results use the existing OpenRide scoring system, not a normalized per-song high-score database.
+- The library is manually authored. Automatic beat detection, chart generator/editor, an Android Storage Access Framework importer, accessible source switching, a chart offset editor, and real-device verification are next milestones.
+- Full OpenRide clone/build unavailable in this execution environment (GitHub direct Git transport restricted); original files are edited through the GitHub connector. Only a focused Godot 4.8 harness and pure rules checks were executed. The actual pinned Godot 4.7.2 project, Kotlin compilation, visual rendering and hardware/media-session behavior still need validation. Nothing was installed on a bike.
+
+## Focused test
+```sh
+godot --headless --path games --script res://tests/beatride/beatride_smoke.gd
+```
+OpenRide registry, hub catalog and bridge contract tests should also run when the full toolchain is available.

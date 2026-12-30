@@ -509,9 +509,17 @@ class GameCatalog(games: List<GameDeclaration>) {
         /** Kart Race's bots (eight racers, the rider included). */
         private const val KART_BOTS = 7
 
+        /** BeatRide: songs are deliberately excluded from random circuit pools. */
+        val BEATRIDE = GameDeclaration(
+            id = "beatride",
+            title = "BeatRide",
+            supports = setOf(JustRideSupport.MINUTES, JustRideSupport.OPEN),
+            timedEndMode = EndMode.GAME,
+        )
+
         /** Every registered game. Each game issue adds its declaration here. */
         val DEFAULT = GameCatalog(
-            listOf(DEMO, DODGE_BALL, TUG_OF_WAR, SAFE_CRACKER, CADENCE_KARAOKE, KART_RACE, WATT_LANE, THE_PULL, BALLOON_PUMP, KEEPY_UPPY, POWER_GRID, READY_FOR_LAUNCH, GATE_CRASHER),
+            listOf(DEMO, DODGE_BALL, TUG_OF_WAR, SAFE_CRACKER, CADENCE_KARAOKE, KART_RACE, WATT_LANE, THE_PULL, BALLOON_PUMP, KEEPY_UPPY, POWER_GRID, READY_FOR_LAUNCH, GATE_CRASHER, BEATRIDE),
         )
     }
 }

@@ -35,6 +35,7 @@ const LOOKS := {
 	"dodge_ball": [Color("38b6ff"), Color("0e1b3d")],
 	"tug_of_war": [Color("ff9f1c"), Color("2a160b")],
 	"safe_cracker": [Color("e8b04a"), Color("14110d")],
+	"beatride": [Color("00f5d4"), Color("080a20")],
 	"cadence_karaoke": [Color(1.0, 0.45, 0.8), Color("12052a")],
 	"watt_lane": [Color("f0875a"), Color("0f1a2e")],
 	"the_pull": [Color("5fd068"), Color("10200f")],

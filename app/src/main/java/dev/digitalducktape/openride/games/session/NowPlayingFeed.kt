@@ -49,6 +49,13 @@ class NowPlayingFeed(
         playing = playing.isPlaying,
         canPrevious = playing.canPrevious,
         canNext = playing.canNext,
+        packageName = playing.packageName,
+        mediaId = playing.mediaId,
+        durationMs = playing.durationMs,
+        positionMs = playing.positionMs,
+        positionSampledUnixMs = playing.positionSampledUnixMs,
+        playbackSpeed = playing.playbackSpeed,
+        clockRunning = playing.clockRunning,
     )
 
     /**

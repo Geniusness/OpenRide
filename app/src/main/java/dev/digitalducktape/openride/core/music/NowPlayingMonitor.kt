@@ -9,6 +9,7 @@ import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
 import androidx.core.app.NotificationManagerCompat
@@ -27,6 +28,12 @@ data class NowPlaying(
     val isPlaying: Boolean,
     val canPrevious: Boolean,
     val canNext: Boolean,
+    val mediaId: String = "",
+    val durationMs: Long = -1L,
+    val positionMs: Long = -1L,
+    val positionSampledUnixMs: Long = -1L,
+    val playbackSpeed: Float = 1f,
+    val clockRunning: Boolean = false,
 )
 
 /**
@@ -197,6 +204,10 @@ class NowPlayingMonitor(context: Context) {
         val artUri = incomingArtUri ?: if (sameTrack) prev.artUri else null
         val playback = c.playbackState
         val actions = playback?.actions ?: 0L
+        val updatedAt = playback?.lastPositionUpdateTime ?: 0L
+        val positionSampledUnixMs = if (updatedAt > 0L) {
+            System.currentTimeMillis() - (SystemClock.elapsedRealtime() - updatedAt)
+        } else -1L
         return NowPlaying(
             packageName = c.packageName,
             title = title,
@@ -206,6 +217,12 @@ class NowPlayingMonitor(context: Context) {
             isPlaying = playback?.isPlaying() == true,
             canPrevious = actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L,
             canNext = actions and PlaybackState.ACTION_SKIP_TO_NEXT != 0L,
+            mediaId = meta.getString(MediaMetadata.METADATA_KEY_MEDIA_ID).orEmpty(),
+            durationMs = meta.getLong(MediaMetadata.METADATA_KEY_DURATION).takeIf { it > 0 } ?: -1L,
+            positionMs = playback?.position ?: -1L,
+            positionSampledUnixMs = positionSampledUnixMs,
+            playbackSpeed = playback?.playbackSpeed?.takeIf { it.isFinite() } ?: 1f,
+            clockRunning = playback?.state == PlaybackState.STATE_PLAYING,
         )
     }
 

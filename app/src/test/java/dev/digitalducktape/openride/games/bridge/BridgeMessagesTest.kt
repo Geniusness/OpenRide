@@ -361,7 +361,14 @@ class BridgeMessagesTest {
     @Test
     fun `now playing uses the contract keys, and nothing playing is an empty object`() {
         val json = parse(BridgeMessages.encode(NowPlayingMessage("Song", "Band", "/cache/a.png", true, false, true)))
-        assertEquals(setOf("title", "artist", "art", "playing", "can_previous", "can_next"), json.keys)
+        assertEquals(setOf("title", "artist", "art", "playing", "can_previous", "can_next",
+            "package_name", "media_id", "duration_ms", "position_ms", "position_sampled_unix_ms",
+            "playback_speed", "clock_running"), json.keys)
+        val timed = parse(BridgeMessages.encode(NowPlayingMessage("Song", "Band", "", true, false, true,
+            packageName = "com.google.android.apps.youtube.music", durationMs = 180_000,
+            positionMs = 12_000, positionSampledUnixMs = 100_000, clockRunning = true)))
+        assertEquals("12000", timed["position_ms"]!!.jsonPrimitive.content)
+        assertEquals("true", timed["clock_running"]!!.jsonPrimitive.content)
         assertEquals("{}", BridgeMessages.encode(null as NowPlayingMessage?))
     }
 
