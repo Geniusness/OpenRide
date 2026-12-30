@@ -49,7 +49,7 @@ Notes use seconds, lane 0–4, cadence 50–110 RPM, optional hold length in sec
 - Add only a new game/catalog entry and additive music metadata; preserve existing games, sensor code, recording, and upstream license.
 - No automatic resistance or multiplayer. Keep the game out of random circuits (custom plans can still include it).
 - Score is a prototype; tuning, per-song leaderboards and adaptive-rider calibration are pending. Stars and game results use the existing OpenRide scoring system, not a normalized per-song high-score database.
-- The library is manually authored. Automatic beat detection, chart generator/editor, an Android Storage Access Framework importer, accessible source switching, a chart offset editor, and real-device verification are next milestones.
+- BeatRide Studio now provides local batch audio analysis, a chart generator/editor, playback preview, and playlist export. See [Studio instructions](../tools/beatride-studio/README.md). Android Storage Access Framework importing, accessible source switching, per-song bests and real-device verification remain next milestones.
 - Full OpenRide clone/build unavailable in this execution environment (GitHub direct Git transport restricted); original files are edited through the GitHub connector. Only a focused Godot 4.8 harness and pure rules checks were executed. The actual pinned Godot 4.7.2 project, Kotlin compilation, visual rendering and hardware/media-session behavior still need validation. Nothing was installed on a bike.
 
 ## Focused test
