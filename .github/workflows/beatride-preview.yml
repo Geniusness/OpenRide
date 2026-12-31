@@ -65,11 +65,13 @@ jobs:
           "$apksigner" verify --verbose --print-certs preview/BeatRide-BikePlus-preview.apk > "$key_dir/verified.txt"
           # Only public certificate/verification information is printed.
           cat "$key_dir/verified.txt"
-          mapfile -t fingerprints < <(awk 'tolower($0) ~ /signer #[0-9]+ certificate sha-256 digest:/ {sub(/^.*[Dd]igest:[[:space:]]*/, ""); gsub(/[:[:space:]]/, ""); print tolower($0)}' "$key_dir/verified.txt")
-          count=${#fingerprints[@]}
+          # New build-tools report "V3.0 Signer: certificate SHA-256 digest:"
+          # while older versions print "Signer #1 certificate SHA-256 digest:".
+          mapfile -t fingerprints < <(awk 'tolower($0) ~ /signer( #[0-9]+)?:?[[:space:]]+certificate sha-256 digest:/ {sub(/^.*[Dd]igest:[[:space:]]*/, ""); gsub(/[:[:space:]]/, ""); print tolower($0)}' "$key_dir/verified.txt" | sort -u)
+          count=$(awk '/^Number of signers:/ {print $NF}' "$key_dir/verified.txt")
           actual=${fingerprints[0]:-}
-          echo "Parsed signer count: $count; APK certificate SHA-256: $actual"
-          if [[ "$actual" != "$expected" || "$count" != 1 ]]; then
+          echo "Verified signer count: $count; APK certificate SHA-256: $actual"
+          if [[ "$actual" != "$expected" || "$count" != 1 || "${#fingerprints[@]}" != 1 ]]; then
             echo "::error::APK signing certificate did not match the persistent key."
             exit 1
           fi
