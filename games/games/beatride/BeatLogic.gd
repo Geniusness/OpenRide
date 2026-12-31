@@ -26,6 +26,10 @@ var hold_power_good := 0.0
 var hold_started := false
 var lane := 2
 var target_power := 0.0
+var last_judgment_time := -10.0
+var last_judgment_lane := 2
+var last_judgment_kind := "pulse"
+var last_judgment_hit := false
 
 func configure(level: String, strategy: String, intensity: String, center: float, ftp_watts: float) -> void:
 	mode = strategy
@@ -47,6 +51,7 @@ func set_track(chart: Dictionary, at: float = 0.0) -> void:
 	index = 0
 	combo = 0
 	last_result = ""
+	last_judgment_time = -10.0
 	last_time = at
 	_reset_hold()
 	skip_to(at)
@@ -84,19 +89,22 @@ func target_rpm(note: Dictionary) -> float:
 static func prepare_notes(raw: Array) -> Array:
 	var result := raw.duplicate(true)
 	var start := 0
-	var phrase := 0
+	var eligible := 0
+	var last_charge := -40.0
 	while start < result.size():
 		var end := start + 1
 		while end < result.size() and int(result[end].lane) == int(result[start].lane):
 			end += 1
 		var kind := "pulse"
 		if end-start >= 3:
-			if phrase % 3 == 1:
-				kind = "flow"
-			elif phrase % 3 == 2 and int(result[start].lane) >= 2:
+			# Schedule power on available higher lanes rather than depending on
+			# a phrase modulo that can leave an entire opening without Charge.
+			var can_charge := int(result[start].lane) >= 2 and float(result[start].t)-last_charge >= 32.0
+			if can_charge:
 				kind = "charge"
-			elif phrase % 3 == 2:
+			elif eligible % 3 != 2:
 				kind = "flow"
+			eligible += 1
 		for i in range(start,end):
 			var n: Dictionary = result[i]
 			if n.has("kind"):
@@ -108,7 +116,8 @@ static func prepare_notes(raw: Array) -> Array:
 				if gap >= 0.25 and gap <= 1.8:
 					n.kind = kind
 					n.hold = maxf(float(n.hold),gap-0.035)
-		phrase += 1
+					if kind == "charge":
+						last_charge = float(n.t)
 		start = end
 	return result
 
@@ -125,6 +134,13 @@ func challenge_text(note: Dictionary) -> String:
 			return "CHARGE  ≥ %d W" % ceili(charge_target(note))
 		_:
 			return "PULSE  LANE %d" % (int(note.lane)+1)
+
+func active_fraction(note: Dictionary) -> float:
+	var good := hold_good
+	match str(note.get("kind","pulse")):
+		"flow": good = hold_cadence_good
+		"charge": good = hold_power_good
+	return clampf(good/maxf(0.001,float(note.hold)),0.0,1.0)
 
 func advance(t: float, rpm: float, resistance: float, watts: float, valid: bool) -> float:
 	select_lane(resistance)
@@ -192,6 +208,10 @@ func _reset_hold() -> void:
 func _score_challenge(note: Dictionary, hit: bool, fraction: float) -> float:
 	var kind := str(note.get("kind","pulse"))
 	type_total[kind] += 1
+	last_judgment_time = last_time
+	last_judgment_lane = int(note.lane)
+	last_judgment_kind = kind
+	last_judgment_hit = hit
 	var points := 0.0
 	if hit:
 		hits += 1

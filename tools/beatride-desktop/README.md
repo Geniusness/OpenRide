@@ -77,3 +77,6 @@ compiled Windows executable; your local Godot installation runs it.
 ## Fantasy main stage
 
 Original AI-generated fantasy festival architecture (no real festival or DJ depiction), three animated LED walls, 14-band local-audio spectrum, and beat-grid-reactive moving lights. Select Fantasy main stage and Normal or Reduced stage lighting. Reduced slows and dims the visual patterns; it does not change hit rules. The pre-rendered WebP texture and lightweight 2D effects are intended to keep GPU cost modest. Live audio frequency data only comes from BeatRide’s own local playback; external music can use the matched chart timing, not a captured stream. The full hardware render, live stage appearance and frame rate need a Windows/Bike+ playtest.
+
+## Version 0.7
+More prominent targets, challenge-specific shapes and hit effects; coordinated audio-reactive LED visuals and architectural lighting. Reduced mode dims/slows and simplifies the lighting, disables laser fans and removes particles. Charge scheduling is more regular on suitable higher-lane runs. Markers and resistance-change spacing are preserved. Demo simulation uses song-clock substeps so rendering stalls do not normally lose hits; auto miss diagnostics appear in the Godot console. Manual scoring still requires actual simulated keyboard input.

@@ -86,7 +86,7 @@ func _on_prepare(_seg: Dictionary) -> void:
 	highway.chart = {}
 	message = "Ready"
 	# Bests are separated by source and difficulty strategy, not compared across these modes.
-	variant = "v2-%s-%s-%s-%s" % [source, option("strategy"), option("intensity"), option("resistance")]
+	variant = "v3-%s-%s-%s-%s" % [source, option("strategy"), option("intensity"), option("resistance")]
 	if source == "training":
 		_set_chart(BeatChart.demo(),0.0)
 	elif source == "local":
@@ -285,6 +285,9 @@ func _update_stats() -> void:
 
 func _display() -> void:
 	highway.clock = clock
+	highway.rpm = InputBus.cadence
+	highway.resistance = InputBus.resistance
+	highway.watts = InputBus.power
 	highway.status = message
 	highway.score = roundi(score())
 	highway.queue_redraw()

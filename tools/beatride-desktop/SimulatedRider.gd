@@ -38,3 +38,22 @@ func adjust_resistance(delta: float) -> void:
 
 func adjust_rpm(delta: float) -> void:
 	rpm = clampf(rpm + delta, 0, 120)
+
+# Step from the song clock, not rendering frame rate. A dropped rendering frame
+# must not make the demo miss a note. No synthetic input is applied in manual mode.
+func advance_clock(rules: BeatLogic, to: float, render_delta: float) -> void:
+	if not automatic:
+		step(rules,render_delta)
+		rules.advance(to,rpm,resistance,watts,true)
+		return
+	var gap := to-rules.last_time
+	if gap < 0.0 or gap > 1.25:
+		step(rules,0.0)
+		rules.advance(to,rpm,resistance,watts,true)
+		return
+	var count := maxi(1,ceili(gap*60.0))
+	var from := rules.last_time
+	var dt := gap/float(count)
+	for i in range(1,count+1):
+		step(rules,dt)
+		rules.advance(from+gap*float(i)/count,rpm,resistance,watts,true)

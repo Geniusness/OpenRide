@@ -133,7 +133,7 @@ func _build_ui() -> void:
 	top.size = Vector2(1780,70)
 	top.add_theme_constant_override("separation",24)
 	hud.add_child(top)
-	var brand := _label("BEATRIDE / DESKTOP 0.6",31,Color("56e7d9"))
+	var brand := _label("BEATRIDE / DESKTOP 0.7",31,Color("56e7d9"))
 	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(brand)
 	source_label = _label("SIMULATED RIDER",24,Color("a1b3ce"))
@@ -307,6 +307,7 @@ func _prepare_track() -> bool:
 	rider.reset(rules)
 	highway.chart = chart
 	highway.rules = rules
+	highway.stage = BeatFestivalStage.new()
 	highway.style = selected_theme
 	highway.reduced_effects = reduced_lighting
 	clock = 0.0
@@ -379,8 +380,13 @@ func _process(delta: float) -> void:
 		clock = maxf(clock,clampf(position,0.0,float(chart.duration))) if not ended else float(chart.duration)
 	else:
 		clock = minf(clock+delta,float(chart.duration))
-	rider.step(rules,delta)
-	rules.advance(clock,rider.rpm,rider.resistance,rider.watts,true)
+	var previous_misses := rules.misses
+	rider.advance_clock(rules,clock,delta)
+	if rider.automatic and rules.misses > previous_misses:
+		print("BeatRide demo miss at %.3fs | %s | lane %d | %.1f RPM | %.1f W | frame %.3fs" % [clock,rules.last_result,rules.lane+1,rider.rpm,rider.watts,delta])
+	highway.rpm = rider.rpm
+	highway.resistance = rider.resistance
+	highway.watts = rider.watts
 	highway.clock = clock
 	highway.status = "Auto rider · following chart" if rider.automatic else "Pulse: lane · Flow: cadence · Charge: power"
 	highway.score = total_score + roundi(rules.earned)

@@ -20,20 +20,25 @@ func _initialize() -> void:
 	for chart in charts:
 		for difficulty in ["easy","standard","hard"]:
 			var rules := BeatLogic.new()
-			rules.configure(difficulty,"separate","steady",35,150)
+			rules.configure(difficulty,"separate","steady",45,150)
 			rules.set_track(chart)
 			var r := SimulatedRider.new()
 			r.automatic=true
 			r.reset(rules)
-			var dt := 1.0 / 60.0
-			for tick in range(1,ceili(float(chart.duration)/dt)+1):
-				r.step(rules,dt)
-				rules.advance(tick*dt,r.rpm,r.resistance,r.watts,true)
-			if rules.hits != chart.notes.size() or rules.misses > 0 or rules.earned <= 0:
+			# Irregular wall/render clock: normal frames, slow frames and periodic
+			# 400 ms stalls. Exercise the exact desktop auto clock path.
+			var tick := 0
+			var song_time := 0.0
+			while song_time < float(chart.duration):
+				var dt := 0.40 if tick%113 == 0 else (0.045 if tick%9 == 0 else 1.0/60.0)
+				song_time = minf(float(chart.duration),song_time+dt)
+				r.advance_clock(rules,song_time,dt)
+				tick += 1
+			if rules.hits != chart.notes.size() or rules.misses > 0 or rules.earned <= 0 or rules.type_hits.charge == 0 or rules.type_hits.flow == 0:
 				printerr(chart.title," ",difficulty," unexpected result: ",rules.hits,"/",chart.notes.size()," hits, ",rules.misses," misses")
 				quit(1)
 				return
-		print(chart.title,": all three timings — ",chart.notes.size()," hits each")
+		print(chart.title,": all three timings with frame stalls — ",chart.notes.size()," hits each")
 	var rules := BeatLogic.new()
 	rules.configure("standard","separate","steady",35,150)
 	var rider := SimulatedRider.new()
