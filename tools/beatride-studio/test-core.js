@@ -25,4 +25,10 @@ assert.deepEqual(core.spaceTransitions(route).map(x=>x.t),[1,2,5,6]);
 assert(core.validate({...valid,notes:[{t:1,lane:1,rpm:80},{t:1.5,lane:1,rpm:80},{t:2,lane:1,rpm:80},{t:2.5,lane:2,rpm:80}]}));
 for(const changed of [{...valid,audio:"../test.wav"},{...valid,notes:[{t:1,lane:1,rpm:80},{t:2,lane:2,rpm:80}]},{...valid,notes:[{t:1,lane:1,rpm:80,hold:4},{t:3,lane:1,rpm:80}]}])assert.throws(()=>core.validate(changed));
 assert.throws(()=>core.analyze(new Float32Array(11025*5),11025));
+const envelope={bpm:120,phase:0,hz:10,energy:Float32Array.from({length:400},(_,i)=>i<80?.1:i<160?.3:i<240?.9:.5),
+  bass:new Float32Array(400),onset:new Float32Array(400)};
+const original={...valid,duration:40,bpm:120,notes:Array.from({length:38},(_,i)=>({t:i+1,lane:2,rpm:80,hold:0}))};
+const tagged=core.annotate(original,envelope);
+assert.deepEqual(tagged.map(({phase,...n})=>n),original.notes);
+assert(tagged.some(n=>n.phase==="drop")&&tagged.some(n=>n.phase==="recovery"));
 console.log("Studio core tests passed");

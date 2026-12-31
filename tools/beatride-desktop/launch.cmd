@@ -19,7 +19,7 @@ if not exist "%GODOT%" (
     exit /b 1
 )
 echo Preparing BeatRide Desktop...
-start "" /wait "%GODOT%" --headless --editor --import --path "%~dp0game"
+start "" /wait "%GODOT%" --headless --editor --import --quit --path "%~dp0game"
 if errorlevel 1 (
     echo Godot import failed. Verify you have Godot 4.7 or 4.8 standard.
     pause

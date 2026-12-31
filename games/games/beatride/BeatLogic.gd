@@ -14,6 +14,10 @@ var rpm_tolerance := 9.0
 var workout := 1
 var mode := "separate"
 var resistance_center := 35.0
+var base_center := 35.0
+var movement_level := 0
+var resistance_profile := "fixed"
+var locked_group := -1
 var lane_spacing := 8.0
 var scoring_mode := "hybrid"
 var routes_enabled := true
@@ -40,11 +44,14 @@ var last_judgment_lane := 2
 var last_judgment_kind := "pulse"
 var last_judgment_hit := false
 
-func configure(level: String, strategy: String, intensity: String, center: float, ftp_watts: float, spacing: float = 8.0, scoring: String = "hybrid", branching: bool = true) -> void:
+func configure(level: String, strategy: String, intensity: String, center: float, ftp_watts: float, spacing: float = 8.0, scoring: String = "hybrid", branching: bool = true, movement: int = 0, profile: String = "fixed") -> void:
 	mode = strategy
 	ftp = maxf(30.0, ftp_watts)
 	lane_spacing = clampf(spacing,4.0,10.0)
-	resistance_center = clampf(center,lane_spacing*2.5,100.0-lane_spacing*2.5)
+	base_center = clampf(center,lane_spacing*2.5,100.0-lane_spacing*2.5)
+	resistance_center = base_center
+	movement_level = clampi(movement,0,5)
+	resistance_profile = profile
 	scoring_mode = scoring if scoring in ["rhythm","cadence","power","hybrid"] else "hybrid"
 	routes_enabled = branching
 	var difficulty_index := maxi(0, ["easy", "standard", "hard"].find(level))
@@ -59,7 +66,12 @@ func configure(level: String, strategy: String, intensity: String, center: float
 	target_power = ftp * [0.25, 0.40, 0.60][workout]
 
 func set_track(chart: Dictionary, at: float = 0.0) -> void:
-	notes = prepare_notes(chart.get("notes", []),scoring_mode,lane_spacing,routes_enabled)
+	resistance_center = base_center
+	if resistance_profile == "tempo":
+		resistance_center = tempo_center(chart,base_center,lane_spacing)
+	notes = prepare_notes(chart.get("notes", []),scoring_mode,lane_spacing,routes_enabled,movement_level)
+	locked_group = -1
+	locked_route = -1
 	index = 0
 	combo = 0
 	last_result = ""
@@ -76,6 +88,8 @@ func skip_to(t: float) -> void:
 	while index < notes.size() and float(notes[index].t) + float(notes[index].hold) < t:
 		index += 1
 	_reset_hold()
+	locked_group = -1
+	locked_route = -1
 	combo = 0
 	last_time = t
 
@@ -97,12 +111,74 @@ func accuracy() -> float:
 	return qualified_units / maxf(1.0,available_units)
 
 func target_rpm(note: Dictionary) -> float:
-	return clampf(float(note.rpm) + [-5.0, 0.0, 5.0][workout], 50.0, 110.0)
+	var target: float = float(note.rpm) + [-5.0, 0.0, 5.0][workout]
+	match str(note.get("phase","")):
+		"build":
+			target += lerpf(-8.0,4.0,clampf((last_time-float(note.t))/maxf(1.0,float(note.hold)),0.0,1.0))
+		"recovery":
+			target -= 10.0
+	return clampf(target, 50.0, 110.0)
+
+# Authored cadence is more useful than raw BPM (which can be double-time).
+# Lower the song's center, never raise it, retain the selected lane spacing.
+static func tempo_center(chart: Dictionary, center: float, spacing: float) -> float:
+	var rpms: Array = []
+	for n in chart.get("notes",[]):
+		rpms.append(float(n.get("rpm",75.0)))
+	rpms.sort()
+	var cadence := float(rpms[rpms.size()/2]) if not rpms.is_empty() else 65.0
+	var reduction := minf(15.0,roundf(maxf(0.0,cadence-65.0)*0.45))
+	return maxf(spacing*2.5,center-reduction)
+
+# Lane decisions are independent from the beat grid and difficulty. A block
+# holds one resistance choice even as individual pulse/flow/charge events change.
+static func lane_blocks(raw: Array, level: int, branching: bool) -> Array:
+	if level<=0 or raw.is_empty():
+		return raw
+	# A hand-authored challenge chart retains its author's lane/challenge choices.
+	for n in raw:
+		if n.has("kind"):
+			return raw
+	var minimum: float = [60.0,30.0,20.0,10.0,6.0][level-1]
+	var maximum: float = [90.0,60.0,30.0,20.0,12.0][level-1]
+	var out: Array = []
+	var block := -1
+	var block_start := -1000.0
+	var previous_source := -1
+	var chosen := 2
+	var routes: Array = []
+	for item in raw:
+		var n: Dictionary = item.duplicate(true)
+		var original := int(n.lane)
+		var elapsed := float(n.t)-block_start
+		if block<0 or (elapsed>=minimum and (original!=previous_source or elapsed>=maximum)):
+			block += 1
+			block_start = float(n.t)
+			chosen = original if block==0 else clampi(original,chosen-1,chosen+1)
+			routes = []
+			if branching and block%2==1:
+				var mid := clampi(chosen,1,3)
+				routes = [mid-1,mid,mid+1]
+				chosen = mid
+		n.source_lane = original
+		n.lane = chosen
+		n.group = block
+		if not routes.is_empty():
+			n.routes = routes.duplicate()
+		# Older charts lack energy labels. Their original lane is a coarse
+		# proxy for musical energy, not an actual analysis of the recording.
+		n.phase_authored = n.has("phase")
+		if not n.has("phase"):
+			n.phase = "recovery" if original==0 else ("drop" if original>=3 and original>previous_source and previous_source>=0 else ("build" if original>previous_source and previous_source>=0 else ""))
+		out.append(n)
+		previous_source = original
+	return out
 
 # Existing beatmaps remain the source of beat timestamps and lane phrases.
 # Build sustained sections from contiguous runs; no new musical notes are invented.
 # Transition gaps are made by omitting early markers, never by moving the song clock.
-static func prepare_notes(raw: Array, scoring: String = "hybrid", spacing: float = 8.0, branching: bool = true) -> Array:
+static func prepare_notes(raw: Array, scoring: String = "hybrid", spacing: float = 8.0, branching: bool = true, movement: int = 0) -> Array:
+	raw = lane_blocks(raw,movement,branching)
 	var candidates: Array = []
 	var start := 0
 	var eligible := 0
@@ -111,7 +187,7 @@ static func prepare_notes(raw: Array, scoring: String = "hybrid", spacing: float
 		var end := start+1
 		# A long gap, explicit author challenge or lane change ends the run.
 		if not raw[start].has("kind"):
-			while end < raw.size() and not raw[end].has("kind") and int(raw[end].lane)==int(raw[start].lane) and float(raw[end].t)-float(raw[end-1].t)<=1.8:
+			while end < raw.size() and not raw[end].has("kind") and int(raw[end].lane)==int(raw[start].lane) and raw[end].get("group",-1)==raw[start].get("group",-1) and float(raw[end].t)-float(raw[end-1].t)<=(5.0 if raw[start].has("group") else 1.8):
 				end += 1
 		if raw[start].has("kind"):
 			candidates.append(raw[start].duplicate(true))
@@ -128,25 +204,47 @@ static func prepare_notes(raw: Array, scoring: String = "hybrid", spacing: float
 		while at < end:
 			var finish := at+1
 			while finish < end and float(raw[finish].t)-float(raw[at].t)<=24.0:
+				if raw[at].get("phase_authored",false) and raw[finish].get("phase","")!=raw[at].get("phase",""):
+					break
 				finish += 1
 			var length := float(raw[finish-1].t)-float(raw[at].t)
-			var make_hold := scoring != "rhythm" and length >= 5.0
+			var cue_minimum := 3.5 if raw[at].get("phase_authored",false) and raw[at].get("phase","") in ["build","drop"] else 5.0
+			var make_hold := scoring != "rhythm" and length >= cue_minimum
 			# Hybrid alternates real sustained rhythm/cadence and power sections,
 			# keeping every third eligible section as a beat-marker sequence.
-			if scoring == "hybrid" and make_hold and eligible%3 == 2:
+			if scoring == "hybrid" and make_hold and eligible%3 == 2 and raw[at].get("phase","") not in ["build","drop"]:
 				make_hold = false
 			if make_hold:
 				var kind := "flow" if scoring == "cadence" else ("charge" if scoring == "power" else ("flow" if last_hold_kind == "charge" else "charge"))
-				last_hold_kind = kind
 				var n: Dictionary = raw[at].duplicate(true)
+				# Select an energy cue within the section; fallback cues are generated
+				# from the chart's original lanes, not from the audio waveform.
+				var phase := ""
+				if movement>0 and n.has("group"):
+					for k in range(at,finish):
+						var cue := str(raw[k].get("phase",""))
+						if cue=="drop" or (phase!="drop" and cue=="build") or (phase.is_empty() and cue=="recovery"):
+							phase = cue
+					if phase=="build" or phase=="recovery":
+						if scoring=="hybrid" or scoring=="cadence":
+							kind = "flow"
+						else:
+							phase = ""
+					elif phase=="drop":
+						if scoring=="hybrid" or scoring=="power":
+							kind = "charge"
+						else:
+							phase = ""
+				n.phase = phase
 				n.kind = kind
+				last_hold_kind = kind
 				n.hold = length
 				n.ticks = []
 				for i in range(at,finish):
 					n.ticks.append(float(raw[i].t))
 				# A route is a single choice for the entire section, not a set of
 				# simultaneous notes. Offer lower, middle and higher resistance.
-				if branching and length >= 7.0 and eligible%2 == 0:
+				if not n.has("group") and branching and length >= 7.0 and eligible%2 == 0:
 					var mid := clampi(int(n.lane),1,3)
 					n.routes = [mid-1,mid,mid+1]
 					n.lane = mid
@@ -172,7 +270,8 @@ static func prepare_notes(raw: Array, scoring: String = "hybrid", spacing: float
 			for x in from_lanes:
 				for y in to_lanes:
 					furthest = maxi(furthest,absi(int(x)-int(y)))
-			var gap := 0.0 if furthest == 0 else maxf(2.5,1.5+furthest*spacing/4.0)
+			var same_group: bool = n.has("group") and n.group==prev.get("group",-1)
+			var gap := 0.0 if furthest == 0 or same_group else maxf(2.5,1.5+furthest*spacing/4.0)
 			var earliest := float(prev.t)+float(prev.hold)+gap
 			if float(n.t)<earliest-0.001:
 				if not n.has("ticks"):
@@ -188,7 +287,7 @@ static func prepare_notes(raw: Array, scoring: String = "hybrid", spacing: float
 				if not found or float(n.hold)<3.0:
 					continue
 				# Do not offer a route if its usable hold was trimmed too short.
-				if float(n.hold)<5.0:
+				if float(n.hold)<5.0 and not n.has("group"):
 					n.erase("routes")
 		result.append(n)
 	# Add an extra gameplay marker between neighboring authored beat markers,
@@ -199,7 +298,7 @@ static func prepare_notes(raw: Array, scoring: String = "hybrid", spacing: float
 		if not dense.is_empty():
 			var prev: Dictionary = dense.back()
 			var gap := float(n.t)-float(prev.t)
-			if n.get("generated_pulse",false) and prev.get("generated_pulse",false) and float(n.hold)==0.0 and float(prev.hold)==0.0 and int(n.lane)==int(prev.lane) and gap>=0.60 and gap<=1.50:
+			if n.get("generated_pulse",false) and prev.get("generated_pulse",false) and float(n.hold)==0.0 and float(prev.hold)==0.0 and int(n.lane)==int(prev.lane) and n.get("group",-1)==prev.get("group",-1) and gap>=0.60 and gap<=1.50:
 				var middle: Dictionary = prev.duplicate(true)
 				middle.t = (float(n.t)+float(prev.t))*0.5
 				dense.append(middle)
@@ -227,9 +326,12 @@ func route_lanes(note: Dictionary) -> Array:
 func selected_lane(note: Dictionary) -> int:
 	if not note.has("routes"):
 		return int(note.lane)
-	if locked_route >= 0:
+	if route_is_locked(note):
 		return locked_route
 	return lane if lane in route_lanes(note) else int(note.lane)
+
+func route_is_locked(note: Dictionary) -> bool:
+	return note.has("routes") and locked_route>=0 and int(note.get("group",-1))==locked_group and (note.has("group") or (index<notes.size() and notes[index]==note))
 
 func route_multiplier(note: Dictionary, chosen: int) -> float:
 	if not note.has("routes"):
@@ -239,7 +341,8 @@ func route_multiplier(note: Dictionary, chosen: int) -> float:
 
 func charge_target(note: Dictionary, chosen: int = -1) -> float:
 	var l := selected_lane(note) if chosen < 0 else chosen
-	return ftp * [0.40,0.50,0.60][workout] * (0.65+float(l)*0.15)
+	var scale := clampf(resistance_center/maxf(1.0,base_center),0.75,1.0) if resistance_profile=="tempo" else 1.0
+	return ftp * [0.40,0.50,0.60][workout] * (0.65+float(l)*0.15)*scale
 
 func combo_multiplier() -> float:
 	return 1.0 + minf(1.0,floorf(combo/8.0)*0.25)
@@ -255,7 +358,7 @@ func challenge_text(note: Dictionary) -> String:
 		"charge":
 			return "CHARGE  ≥ %d W" % ceili(charge_target(note))
 		_:
-			return "PULSE  LANE %d" % (int(note.lane)+1)
+			return "RHYTHM  LANE %d" % (int(note.lane)+1)
 
 func active_fraction(note: Dictionary) -> float:
 	var good := hold_good
@@ -281,6 +384,9 @@ func advance(t: float, rpm: float, resistance: float, watts: float, valid: bool)
 	var points := 0.0
 	while index<notes.size():
 		var n: Dictionary = notes[index]
+		if int(n.get("group",-1))!=locked_group:
+			locked_route = -1
+			locked_group = int(n.get("group",-1))
 		var at := float(n.t)
 		var hold := float(n.hold)
 		var kind := str(n.get("kind","pulse"))
@@ -304,6 +410,8 @@ func advance(t: float, rpm: float, resistance: float, watts: float, valid: bool)
 				if match_input:
 					hold_good += elapsed
 					var cadence_match := absf(rpm-target_rpm(n))<=rpm_tolerance
+					if n.get("phase","")=="recovery":
+						cadence_match = rpm>=target_rpm(n)-rpm_tolerance
 					var power_match := watts>=charge_target(n,selected)
 					if cadence_match:
 						hold_cadence_good += elapsed
@@ -337,20 +445,25 @@ func advance(t: float, rpm: float, resistance: float, watts: float, valid: bool)
 				break
 			var fraction := active_fraction(n)
 			_judge(n,fraction>=0.65,fraction,hold,selected_lane(n))
-		elif t>=at and t<=at+hit_window and lane==int(n.lane) and pedaling:
-			var gained := (80.0+10.0*float(n.lane))*combo_multiplier()
+		elif t>=at and t<=at+hit_window and pedaling and lane==selected_lane(n) and lane in route_lanes(n):
+			if n.has("routes") and locked_route<0:
+				locked_route = lane
+			var gained := (80.0+10.0*float(lane))*combo_multiplier()*route_multiplier(n,lane)
 			# Short transitional markers are secondary in sustained scoring modes.
 			if scoring_mode in ["cadence","power"]:
 				gained *= 0.25
 			points += gained
 			type_points[kind] += gained
-			_judge(n,true,1.0,1.0,int(n.lane))
+			_judge(n,true,1.0,1.0,lane)
 		elif t>at+hit_window:
 			_judge(n,false,0.0,1.0,int(n.lane))
 		else:
 			break
 		index += 1
 		_reset_hold()
+		if not n.has("group") or index>=notes.size() or notes[index].get("group",-1)!=n.group:
+			locked_route = -1
+			locked_group = -1
 	earned += points
 	return points
 
@@ -360,7 +473,6 @@ func _reset_hold() -> void:
 	hold_cadence_good = 0.0
 	hold_power_good = 0.0
 	hold_started = false
-	locked_route = -1
 
 func _judge(note: Dictionary, hit: bool, fraction: float, units: float, chosen: int) -> void:
 	var kind := str(note.get("kind","pulse"))
@@ -376,11 +488,12 @@ func _judge(note: Dictionary, hit: bool, fraction: float, units: float, chosen: 
 		combo += 1
 		best_combo = maxi(combo,best_combo)
 		type_hits[kind] += 1
-		last_result = kind.to_upper()+" HIT"
+		last_result = ("RHYTHM" if kind=="pulse" else kind.to_upper())+" HIT"
 	else:
 		misses += 1
 		combo = 0
-		last_result = kind.to_upper()+" PARTIAL" if fraction>0.0 else kind.to_upper()+" MISSED"
+		var label := "RHYTHM" if kind=="pulse" else kind.to_upper()
+		last_result = label+" PARTIAL" if fraction>0.0 else label+" MISSED"
 	if mode=="adaptive" and (hits+misses)%8==0:
 		var direction := -1.0 if accuracy()>0.88 else (1.0 if accuracy()<0.65 else 0.0)
 		window = clampf(window+direction*0.07,0.35,0.95)

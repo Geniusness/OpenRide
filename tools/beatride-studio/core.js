@@ -89,6 +89,40 @@
     }
     return spaced;
   }
+  function classifyEnergy(energy){
+    const med=median(energy), flat=energy.every(x=>Math.abs(x-med)<1e-8);
+    const cues=energy.map((activity,i)=>{
+      const before=energy[Math.max(0,i-1)],after=energy[Math.min(energy.length-1,i+1)];
+      return flat?"":(activity<med*.72?"recovery":
+        (i>0&&activity>Math.max(med,before*1.28)?"drop":
+          (after>Math.max(activity*1.18,med*.9)?"build":"")));
+    });
+    // A drop is a sustained high-energy section; extend into one adjacent
+    // energetic phrase, and flag a neutral lead-in as a build.
+    const initial=[...cues];
+    for(let i=0;i<initial.length;i++){
+      if(initial[i]!=="drop")continue;
+      if(i>0&&cues[i-1]==="")cues[i-1]="build";
+      if(i+1<cues.length&&cues[i+1]===""&&energy[i+1]>=med*.85)cues[i+1]="drop";
+    }
+    return cues;
+  }
+  // Add advisory energy cues to an existing chart without moving a single
+  // beat timestamp or changing its authored cadence or resistance values.
+  function annotate(track,analysis){
+    const bpm=Number(track.bpm??analysis.bpm), offset=Number(track.beat_offset??analysis.phase??0);
+    const span=16*60/bpm, first=offset+Math.floor((0-offset)/span)*span;
+    const energy=[];
+    for(let at=first;at<track.duration;at+=span){
+      let e=0,n=0;
+      for(let j=Math.max(0,Math.floor(at*analysis.hz));j<Math.min(analysis.energy.length,Math.ceil((at+span)*analysis.hz));j++){
+        e+=.55*analysis.energy[j]+.3*analysis.bass[j]+.15*analysis.onset[j];n++;
+      }
+      energy.push(e/Math.max(1,n));
+    }
+    const cues=classifyEnergy(energy);
+    return track.notes.map(n=>({...n,phase:cues[clamp(Math.floor((n.t-first)/span),0,cues.length-1)]||""}));
+  }
   function generate(duration, analysis, settings={}) {
     const bpm=Number(settings.bpm??analysis.bpm), phase=Number(settings.phase??analysis.phase);
     const rpm=Number(settings.rpm??clamp(Math.round(bpm/2),50,110));
@@ -114,9 +148,11 @@
     const energy=starts.map(at=>.55*avg(analysis.energy,at,at+span)+.3*avg(analysis.bass,at,at+span)+.15*avg(analysis.onset,at,at+span));
     const sorted=[...energy].sort((a,b)=>a-b), med=median(energy);
     const flat=energy.every(x=>Math.abs(x-med)<1e-8);
+    const cues=classifyEnergy(energy);
     const notes=[];let lane=2;
     for(let i=0;i<starts.length;i++){
       const at=starts[i],activity=energy[i];
+      const cue=cues[i];
       let level=flat?2:clamp(Math.floor(5*sorted.filter(x=>x<activity).length/Math.max(1,sorted.length)),0,4);
       if(i===0||i===starts.length-1)level=Math.min(level,1);
       lane+=Math.sign(level-lane);
@@ -126,7 +162,7 @@
         // Occasional short sustain between pulses rather than a long empty gap.
         const hold=(difficulty!=="hard"&&i%4===2&&k===step&&k+step<phrase&&activity<med)
           ?round(Math.min(step*beat*.7, duration-when-.25)):0;
-        notes.push({t:when,lane,rpm,hold});
+        notes.push({t:when,lane,rpm,hold,phase:cue});
       }
     }
     if(!notes.length)notes.push({t:.5,lane:2,rpm,hold:0});
@@ -151,6 +187,6 @@
     }
     return true;
   }
-  const api={analyze,generate,spaceTransitions,validate,round,clamp};
+  const api={analyze,generate,annotate,spaceTransitions,validate,round,clamp};
   if(typeof module!=="undefined")module.exports=api;else root.BeatCore=api;
 })(typeof self!=="undefined"?self:globalThis);

@@ -116,6 +116,14 @@ func test_every_game_screen() -> void:
 			hub.screen.open_more()
 			await _wait(0.4)
 			_check_screen("game %s more options" % e.id)
+			if e.id == "beatride":
+				var panel: MoreOptions = hub.screen.more_panel
+				assert_int(panel.page_boxes.size()).is_equal(2)
+				for page in panel.page_boxes.size():
+					panel._show_page(page)
+					await _settle()
+					_check_screen("BeatRide options page %d" % page)
+					assert_float(panel.get_combined_minimum_size().y).is_less_equal(875.0)
 			hub.screen.close_more()
 		hub.nav.pop()
 		await _settle(2)
@@ -393,3 +401,4 @@ func test_on_the_bike_window_the_backdrop_fills_it_and_home_is_centred() -> void
 		bounds = bounds.merge(r)
 	Stage.fit(Vector2(HubTheme.W, HubTheme.H))
 	assert_float(bounds.get_center().x).is_equal_approx(bike.x / 2.0, 2.0)
+

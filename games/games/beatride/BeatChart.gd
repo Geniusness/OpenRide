@@ -62,6 +62,8 @@ static func parse_track(raw: Variant, folder: String = "") -> Dictionary:
 		var item := {"t": t, "lane": lane, "rpm": float(rpm), "hold": float(hold)}
 		if kind != "":
 			item.kind = kind
+		if n.has("phase") and n.phase in ["","build","recovery","drop"]:
+			item.phase = n.phase
 		clean.append(item)
 		previous_time = t
 		previous_lane = lane
@@ -72,7 +74,7 @@ static func parse_track(raw: Variant, folder: String = "") -> Dictionary:
 			return {"error": "Audio must be an MP3, OGG or WAV filename beside the manifest."}
 		audio = folder.path_join(audio)
 	var parsed := {"title": str(raw.title), "artist": str(raw.get("artist", "")), "duration": float(duration), "notes": clean, "audio": audio}
-	# Optional Studio timing metadata drives visuals only, never scoring.
+	# Optional Studio timing metadata drives beat-synced visuals.
 	if number(raw.get("bpm")) and float(raw.bpm) >= 40.0 and float(raw.bpm) <= 240.0:
 		parsed.bpm = float(raw.bpm)
 	if number(raw.get("beat_offset")) and absf(float(raw.beat_offset)) <= 12.0:

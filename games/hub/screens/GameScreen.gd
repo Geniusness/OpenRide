@@ -152,7 +152,7 @@ func open_more() -> void:
 	if _grouped.is_empty() or more_panel:
 		return
 	more_panel = MoreOptions.new(_grouped, func(k: String): return GameOptions.get_value(info, k, rider_id),
-		Vector2(LEFT_WIDTH, BODY_BOTTOM - BODY_TOP), look)
+		Vector2(LEFT_WIDTH, BODY_BOTTOM - BODY_TOP), look, game_id == "beatride")
 	more_panel.position = Vector2(HubTheme.MARGIN, BODY_TOP)
 	more_panel.changed.connect(_save)
 	more_panel.done.connect(close_more)
@@ -293,3 +293,4 @@ func start_answered() -> void:
 	_waiting = false
 	start_button.disabled = false
 	start_button.text = "Start"
+

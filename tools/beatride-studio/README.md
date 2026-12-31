@@ -79,3 +79,9 @@ per song, 4 MiB manifest. Very large tracks may exceed the browser's memory.
 No music streaming or extraction, bike deployment, Android importer, or
 personal-best database is implemented by Studio. OpenRide's existing
 game-level scoring remains available; per-song personal bests are pending.
+
+Version 0.10 includes optional per-note energy phase cues (build, recovery, drop)
+on generated charts. These are estimates from local multiband energy changes,
+not verified musical section labels. Existing chart timing and audio files
+remain compatible. The core also exposes annotate(track, analysis) to tag an
+existing note list without changing its authored timestamps, lanes or cadence.

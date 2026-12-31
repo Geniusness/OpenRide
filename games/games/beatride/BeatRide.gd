@@ -15,6 +15,7 @@ var media_key := ""
 var media_snapshot := {}
 var media_seen := false
 var local_started := false
+var intermission := 0.0
 var complete := false
 var audio_length := 0.0
 var last_valid := false
@@ -38,14 +39,16 @@ func info() -> GameInfo:
 		{"key":"play_mode","label":"Session","choices":["single","playlist"],"labels":["One song","Playlist"],"default":"single","where":"hub"},
 		{"key":"scoring","label":"Scoring mode","choices":["hybrid","rhythm","cadence","power"],"labels":["Hybrid","Rhythm","Cadence","Power"],"default":"hybrid","where":"hub"},
 		{"key":"routes","label":"Route choice","choices":["on","off"],"labels":["On","Off"],"default":"on","where":"hub"},
-		{"key":"look","label":"Visual theme","choices":["festival","fantasy","arcade","performance"],"labels":["Neon festival","Fantasy main stage","Retro arcade","Performance"],"default":"fantasy"},
-		{"key":"lighting","label":"Stage lighting","choices":["normal","reduced"],"labels":["Normal","Reduced motion & light"],"default":"normal","where":"hub"},
+		{"key":"movement","label":"Lane changes","choices":["1","2","3","4","5"],"labels":["1 · Rare","2 · Relaxed","3 · Balanced","4 · Frequent","5 · Rapid"],"default":"2","where":"hub"},
+		{"key":"profile","label":"Resistance profile","choices":["tempo","fixed"],"labels":["Tempo adaptive","Fixed"],"default":"tempo","where":"hub"},
+		{"key":"look","label":"Visual theme","choices":["festival","fantasy","arcade","performance"],"labels":["Neon festival","Fantasy main stage","Retro arcade","Performance"],"default":"fantasy","where":"hub","group":"Stage appearance"},
+		{"key":"lighting","label":"Stage lighting","choices":["normal","reduced"],"labels":["Normal","Reduced motion & light"],"default":"normal","where":"hub","group":"Stage appearance"},
 		{"key":"strategy","label":"Difficulty mode","choices":["separate","combined","adaptive"],"labels":["Separate","Combined","Adaptive"],"default":"separate","where":"hub","group":"Ride calibration"},
-		{"key":"intensity","label":"Workout intensity (separate/adaptive)","choices":["light","steady","strong"],"labels":["Light","Steady","Strong"],"default":"steady","where":"hub","group":"Ride calibration"},
+		{"key":"intensity","label":"Workout intensity","choices":["light","steady","strong"],"labels":["Light","Steady","Strong"],"default":"steady","where":"hub","group":"Ride calibration"},
 		{"key":"resistance","label":"Resistance center","choices":["25","35","45","55"],"labels":["25%","35%","45%","55%"],"default":"45","where":"hub","group":"Ride calibration"},
 		{"key":"spacing","label":"Resistance lane spacing","choices":["4","6","8","10"],"labels":["4%","6%","8%","10%"],"default":"8","where":"hub","group":"Ride calibration"},
 	]
-	i.summary_stats = [{"key":"hits","label":"Hits"},{"key":"accuracy_pct","label":"Accuracy","suffix":"%"},{"key":"best_combo","label":"Best combo"},{"key":"pulse_points","label":"Pulse"},{"key":"flow_points","label":"Flow"},{"key":"charge_points","label":"Charge"}]
+	i.summary_stats = [{"key":"hits","label":"Hits"},{"key":"accuracy_pct","label":"Accuracy","suffix":"%"},{"key":"best_combo","label":"Best combo"},{"key":"pulse_points","label":"Rhythm"},{"key":"flow_points","label":"Flow"},{"key":"charge_points","label":"Charge"}]
 	return i
 
 func target_text(_seg: Dictionary) -> String:
@@ -63,7 +66,7 @@ func _on_prepare(_seg: Dictionary) -> void:
 	playlist = option("play_mode") == "playlist"
 	logic = BeatLogic.new()
 	var ftp := float(params.get("ftp_watts", Session.hub.get("rider", {}).get("ftp_watts", 150)))
-	logic.configure(difficulty, option("strategy"), option("intensity"), float(option("resistance")), ftp, float(option("spacing")), option("scoring"), option("routes") == "on")
+	logic.configure(difficulty, option("strategy"), option("intensity"), float(option("resistance")), ftp, float(option("spacing")), option("scoring"), option("routes") == "on", int(option("movement")), option("profile"))
 	highway.rules = logic
 	highway.style = option("look")
 	highway.reduced_effects = option("lighting") == "reduced"
@@ -84,12 +87,13 @@ func _on_prepare(_seg: Dictionary) -> void:
 	media_seen = false
 	last_valid = false
 	local_started = false
+	intermission = 0.0
 	chart = {}
 	clock = 0.0
 	highway.chart = {}
 	message = "Ready"
 	# Bests are separated by source and difficulty strategy, not compared across these modes.
-	variant = "v5-%s-%s-%s-%s-%s-%s-%s" % [source, option("strategy"), option("intensity"), option("resistance"), option("spacing"), option("scoring"), option("routes")]
+	variant = "v6-%s-%s-%s-%s-%s-%s-%s-%s-%s" % [source, option("strategy"), option("intensity"), option("resistance"), option("spacing"), option("scoring"), option("routes"), option("movement"), option("profile")]
 	if source == "training":
 		_set_chart(BeatChart.demo(),0.0)
 	elif source == "local":
@@ -122,6 +126,16 @@ func _on_frame(delta: float) -> void:
 			_display()
 			return
 	elif source == "local":
+		if intermission>0.0:
+			if valid and not InputBus.rider_music:
+				intermission = maxf(0.0,intermission-delta)
+			message = "NEXT SONG IN %ds  ·  Center %d%%" % [ceili(intermission),roundi(logic.resistance_center)]
+			if not valid or InputBus.rider_music:
+				message = "Reconnect bike / pause other music to continue"
+			if intermission<=0.0:
+				_start_local()
+			_display()
+			return
 		if not local_started:
 			_display()
 			return
@@ -183,6 +197,7 @@ func _set_chart(next_chart: Dictionary, at: float) -> void:
 func _prepare_local() -> void:
 	local_started = false
 	player.stop()
+	player.stream = null
 	if local_tracks.is_empty():
 		message = local_error if not local_error.is_empty() else "No local songs in library"
 		return
@@ -265,7 +280,9 @@ func _next_or_finish() -> void:
 		chart = {}
 		highway.chart = {}
 		_prepare_local()
-		_start_local()
+		if not chart.is_empty() and player.stream != null:
+			intermission = 4.0
+			message = "NEXT SONG IN 4s  ·  Center %d%%" % roundi(logic.resistance_center)
 		return
 	if playlist and source == "training":
 		_set_chart(BeatChart.demo(),0.0)
@@ -275,6 +292,7 @@ func _next_or_finish() -> void:
 func _finish_song() -> void:
 	player.stop()
 	complete = true
+	intermission = 0.0
 	_update_stats()
 	end_segment()
 
@@ -294,3 +312,4 @@ func _display() -> void:
 	highway.status = message
 	highway.score = roundi(score())
 	highway.queue_redraw()
+

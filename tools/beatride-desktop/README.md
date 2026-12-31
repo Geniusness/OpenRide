@@ -100,3 +100,10 @@ updated. Actual Bike+ and Windows visual checks remain pending for this build.
 
 ## Version 0.9
 Dense beat markers appear in stable-lane sequences and sustained routes. Sustained checkpoint gems earn bonus points when you meet the current target, without changing the 65% hold clearance threshold. Lane-change gaps and existing music files/manifest are retained.
+
+## Version 0.10
+
+Lane changes 1–5 (default 2) hold resistance choices for longer blocks, while dense scoring continues. Tempo adaptive (default) reduces the selected center for higher authored cadence; Fixed keeps the original center. Eight-point spacing is unchanged. Build, Recovery and Drop are special sustained Flow/Charge cues. New Studio energy annotations are optional; legacy beatmaps remain usable. The stage now has a layered glass highway and dimensional markers. No automatic resistance adjustment. Desktop menu and rules use the same logic as the Bike+ preview.
+
+Local playlists have a four-second silent countdown between songs. During
+the break the next song's target resistance is visible and no points accrue.

@@ -21,6 +21,8 @@ var selected_strategy := "separate"
 var center := 45.0
 var spacing := 8.0
 var selected_scoring := "hybrid"
+var movement := 2
+var profile := "tempo"
 var branching := true
 var total_score := 0
 var total_hits := 0
@@ -44,6 +46,7 @@ var pause_button: Button
 var file_picker: FileDialog
 var status := ""
 var ended := false
+var intermission := 0.0
 
 func _ready() -> void:
 	# Geometry, chart interpretation and hit rules come from the real mini-game.
@@ -136,7 +139,7 @@ func _build_ui() -> void:
 	top.size = Vector2(1780,70)
 	top.add_theme_constant_override("separation",24)
 	hud.add_child(top)
-	var brand := _label("BEATRIDE / DESKTOP 0.9",31,Color("56e7d9"))
+	var brand := _label("BEATRIDE / DESKTOP 0.10",31,Color("56e7d9"))
 	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(brand)
 	source_label = _label("SIMULATED RIDER",24,Color("a1b3ce"))
@@ -159,7 +162,7 @@ func _build_ui() -> void:
 	transport_label = _label("1–5 lanes   ·   ↑ ↓ cadence",23,Color("a1b3ce"))
 	bottom.add_child(transport_label)
 	menu_panel = PanelContainer.new()
-	menu_panel.position = Vector2(445,168)
+	menu_panel.position = Vector2(445,118)
 	menu_panel.custom_minimum_size = Vector2(1030,0)
 	hud.add_child(menu_panel)
 	var column := VBoxContainer.new()
@@ -207,6 +210,11 @@ func _build_ui() -> void:
 	_add_option(choices3,"Scoring mode",["Hybrid","Rhythm","Cadence","Power"],0,func(i): selected_scoring = ["hybrid","rhythm","cadence","power"][i])
 	_add_option(choices3,"Lane spacing",["4%","6%","8%","10%"],2,func(i): spacing = [4.0,6.0,8.0,10.0][i])
 	_add_option(choices3,"Route choice",["On","Off"],0,func(i): branching = i == 0)
+	var choices4 := HBoxContainer.new()
+	choices4.add_theme_constant_override("separation",16)
+	column.add_child(choices4)
+	_add_option(choices4,"Lane changes",["1 · Rare","2 · Relaxed","3 · Balanced","4 · Frequent","5 · Rapid"],1,func(i): movement = i+1)
+	_add_option(choices4,"Resistance profile",["Tempo adaptive","Fixed"],0,func(i): profile = ["tempo","fixed"][i])
 	start_button = _button("START RIDE  →",_start)
 	start_button.add_theme_color_override("font_color",Color("56e7d9"))
 	column.add_child(start_button)
@@ -298,7 +306,7 @@ func _open_stream(path: String) -> AudioStream:
 		"wav": return AudioStreamWAV.load_from_file(path)
 	return null
 
-func _prepare_track() -> bool:
+func _prepare_track(preserve_input: bool = false) -> bool:
 	player.stop()
 	player.stream = null
 	chart = tracks[index] if local_mode else BeatChart.demo()
@@ -311,15 +319,17 @@ func _prepare_track() -> bool:
 		chart = chart.duplicate()
 		chart.duration = minf(float(chart.duration),stream.get_length())
 	rules = BeatLogic.new()
-	rules.configure(selected_difficulty,selected_strategy,selected_intensity,center,150.0,spacing,selected_scoring,branching)
+	rules.configure(selected_difficulty,selected_strategy,selected_intensity,center,150.0,spacing,selected_scoring,branching,movement,profile)
 	rules.set_track(chart,0.0)
-	rider.reset(rules)
+	if not preserve_input:
+		rider.reset(rules)
 	highway.chart = chart
 	highway.rules = rules
 	highway.stage = BeatFestivalStage.new()
 	highway.style = selected_theme
 	highway.reduced_effects = reduced_lighting
 	clock = 0.0
+	intermission = 0.0
 	ended = false
 	return true
 
@@ -384,6 +394,22 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if state != "playing":
 		return
+	if intermission>0.0:
+		intermission = maxf(0.0,intermission-delta)
+		rider.step(rules,delta)
+		rules.select_lane(rider.resistance)
+		highway.clock = 0.0
+		highway.rpm = rider.rpm
+		highway.resistance = rider.resistance
+		highway.watts = rider.watts
+		highway.status = "NEXT SONG IN %ds  ·  Center %d%%" % [ceili(intermission),roundi(rules.resistance_center)]
+		highway.score = total_score
+		highway.queue_redraw()
+		score_label.text = "SCORE  %d" % total_score
+		effort_label.text = "%d RPM   ·   %d%%   ·   %d W" % [roundi(rider.rpm),roundi(rider.resistance),roundi(rider.watts)]
+		if intermission<=0.0:
+			_start_audio()
+		return
 	if local_mode:
 		var position := player.get_playback_position()+AudioServer.get_time_since_last_mix()-AudioServer.get_output_latency()
 		clock = maxf(clock,clampf(position,0.0,float(chart.duration))) if not ended else float(chart.duration)
@@ -414,8 +440,8 @@ func _finish_track() -> void:
 	result_rows.append("%s  ·  %d pts  ·  %d%%" % [str(chart.title).left(45),roundi(rules.earned),roundi(rules.accuracy()*100)])
 	if is_playlist and index+1 < tracks.size():
 		index+=1
-		if _prepare_track():
-			_start_audio()
+		if _prepare_track(true):
+			intermission = 4.0
 			return
 		result_rows.append(status)
 	player.stop()
@@ -423,7 +449,7 @@ func _finish_track() -> void:
 	highway.status = "Ride complete"
 	highway.queue_redraw()
 	menu_title.text = "Ride complete"
-	menu_hint.text = "%d points · %d hits · %d misses\nPulse %d · Flow %d · Charge %d\n%s" % [total_score,total_hits,total_misses,totals_by_type.pulse,totals_by_type.flow,totals_by_type.charge,"\n".join(result_rows.slice(-5))]
+	menu_hint.text = "%d points · %d hits · %d misses\nRhythm %d · Flow %d · Charge %d\n%s" % [total_score,total_hits,total_misses,totals_by_type.pulse,totals_by_type.flow,totals_by_type.charge,"\n".join(result_rows.slice(-5))]
 	menu_panel.show()
 	start_button.text = "RIDE AGAIN  →"
 	pause_button.disabled = true
@@ -431,6 +457,12 @@ func _finish_track() -> void:
 
 func _smoke_scene() -> void:
 	# Headless focused UI, input, clock and transport smoke check.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if menu_panel.position.y+menu_panel.size.y>1080 or menu_panel.position.x+menu_panel.size.x>1920:
+		printerr("Desktop setup overflow: ",menu_panel.get_rect())
+		get_tree().quit(1)
+		return
 	songs.select(0)
 	auto_box.button_pressed = true
 	_start()
@@ -474,7 +506,20 @@ func _smoke_audio() -> void:
 		return
 	_toggle_pause()
 	_finish_track()
-	await get_tree().create_timer(.7).timeout
+	await get_tree().create_timer(2.0).timeout
+	if index!=1 or player.playing or clock!=0.0 or intermission<=0.0 or rules.earned!=0.0:
+		printerr("Playlist intermission failed: ",intermission)
+		get_tree().quit(1)
+		return
+	_toggle_pause()
+	var left := intermission
+	await get_tree().create_timer(0.25).timeout
+	if intermission!=left:
+		printerr("Intermission countdown ran while paused.")
+		get_tree().quit(1)
+		return
+	_toggle_pause()
+	await get_tree().create_timer(2.7).timeout
 	if index != 1 or not player.playing or clock < .3:
 		printerr("Playlist handoff failed.")
 		get_tree().quit(1)

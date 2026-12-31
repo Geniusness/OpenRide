@@ -21,7 +21,7 @@ func _initialize() -> void:
 		for mode in ["rhythm","cadence","power","hybrid"]:
 			for difficulty in ["easy","standard","hard"]:
 				var rules := BeatLogic.new()
-				rules.configure(difficulty,"separate","steady",45,150,8.0,mode,true)
+				rules.configure(difficulty,"separate","steady",45,150,8.0,mode,true,2,"tempo")
 				rules.set_track(chart)
 				if difficulty=="standard" and mode=="hybrid":
 					var checkpoints := 0
@@ -43,6 +43,32 @@ func _initialize() -> void:
 					quit(1)
 					return
 		print(chart.title,": four scoring modes × three difficulties passed")
+		for level in range(1,6):
+			var blocks := BeatLogic.lane_blocks(chart.notes,level,true)
+			var last_block := -1
+			var start := -1000.0
+			for n in blocks:
+				if not n.has("group"):
+					continue
+				if int(n.group)!=last_block:
+					var minimum: float = [60.0,30.0,20.0,10.0,6.0][level-1]
+					if last_block>=0 and float(n.t)-start<minimum-0.001:
+						printerr("Lane block shorter than selected dwell time.")
+						quit(1)
+						return
+					start = float(n.t)
+					last_block = int(n.group)
+		var fixed := BeatLogic.new()
+		fixed.configure("standard","separate","steady",45,150,8,"hybrid",true,2,"fixed")
+		fixed.set_track(chart)
+		var adaptive := BeatLogic.new()
+		adaptive.configure("standard","separate","steady",45,150,8,"hybrid",true,2,"tempo")
+		adaptive.set_track(chart)
+		if adaptive.resistance_center>fixed.resistance_center or adaptive.resistance_for_lane(4)-adaptive.resistance_for_lane(0)!=32.0:
+			printerr("Tempo scaling changed lane spacing or raised resistance.")
+			quit(1)
+			return
+		print("  Lane movement levels 1–5; center ",fixed.resistance_center," fixed / ",adaptive.resistance_center," tempo")
 	var rules := BeatLogic.new()
 	rules.configure("standard","separate","steady",35,150)
 	var rider := SimulatedRider.new()
@@ -55,4 +81,22 @@ func _initialize() -> void:
 		quit(1)
 		return
 	print("Manual lane, cadence and power checks passed.")
+	# A rider choosing the lower route must remain eligible for all markers
+	# in that block, then regain a choice at the next block.
+	var choice := BeatLogic.new()
+	choice.configure("standard","separate","steady",45,150,8,"hybrid",true,2,"fixed")
+	choice.set_track({"notes":[]})
+	choice.notes = [
+		{"t":1.0,"hold":0.0,"lane":2,"rpm":80.0,"kind":"pulse","group":0,"routes":[1,2,3]},
+		{"t":2.0,"hold":2.0,"lane":2,"rpm":80.0,"kind":"flow","group":0,"routes":[1,2,3]},
+		{"t":5.0,"hold":0.0,"lane":2,"rpm":80.0,"kind":"pulse","group":0,"routes":[1,2,3]},
+		{"t":12.0,"hold":0.0,"lane":2,"rpm":80.0,"kind":"pulse","group":1,"routes":[1,2,3]}]
+	for i in range(1,245):
+		var t := float(i)*0.05
+		choice.advance(t,80.0,choice.resistance_for_lane(1 if t<6 else 3),150.0,true)
+	if choice.hits!=4 or choice.misses!=0:
+		printerr("Route lock did not persist through the section or release at its boundary.")
+		quit(1)
+		return
+	print("Persistent route and block transition passed.")
 	quit()

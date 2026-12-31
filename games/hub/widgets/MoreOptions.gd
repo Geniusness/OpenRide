@@ -13,10 +13,12 @@ signal done
 
 var rows: Dictionary = {}  ## option key → OptionRow
 var done_button: Button
+var page_boxes: Array[VBoxContainer] = []
+var page_buttons: Array[Button] = []
 
 
 ## `options` are the grouped ones; `value_of(key) -> String` reads each one's current value.
-func _init(options: Array, value_of: Callable, panel_size: Vector2, look: GameTheme = null) -> void:
+func _init(options: Array, value_of: Callable, panel_size: Vector2, look: GameTheme = null, paged: bool = false) -> void:
 	name = "MoreOptions"
 	var t := look if look else HubTheme.look()
 	custom_minimum_size = panel_size
@@ -38,14 +40,35 @@ func _init(options: Array, value_of: Callable, panel_size: Vector2, look: GameTh
 		if str(o.get("group", "")) not in groups:
 			groups.append(str(o.get("group", "")))
 	var width := panel_size.x - 60
-	for g in groups:
-		if groups.size() > 1:
-			box.add_child(HubTheme.label(g, HudTheme.SMALL, GameTheme.MUTED))
-		for o in options.filter(func(x): return str(x.get("group", "")) == g):
-			var row := OptionRow.new(o, str(value_of.call(str(o.key))), width, t)
-			row.changed.connect(func(k: String, v: String): changed.emit(k, v))
-			box.add_child(row)
-			rows[str(o.key)] = row
+	# BeatRide uses two explicit touch-friendly pages, never a clipped scroll area.
+	var tabs: HBoxContainer
+	if paged:
+		if "Ride calibration" in groups:
+			groups.erase("Ride calibration")
+			groups.push_front("Ride calibration")
+		tabs = HBoxContainer.new()
+		tabs.add_theme_constant_override("separation", int(HubTheme.GAP))
+		box.add_theme_constant_override("separation", int(HubTheme.GAP))
+		for g in groups:
+			var page_index := page_boxes.size()
+			var tab := t.button(str(g), func(): _show_page(page_index), GameTheme.SECONDARY)
+			tab.custom_minimum_size = Vector2(0, HubTheme.TARGET)
+			tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			tabs.add_child(tab)
+			page_buttons.append(tab)
+			var page := VBoxContainer.new()
+			page.add_theme_constant_override("separation", int(HubTheme.GAP))
+			box.add_child(page)
+			page_boxes.append(page)
+			for o in options.filter(func(x): return str(x.get("group", "")) == g):
+				_add_row(page, o, value_of, width, t)
+		_show_page(0)
+	else:
+		for g in groups:
+			if groups.size() > 1:
+				box.add_child(HubTheme.label(g, HudTheme.SMALL, GameTheme.MUTED))
+			for o in options.filter(func(x): return str(x.get("group", "")) == g):
+				_add_row(box, o, value_of, width, t)
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -54,4 +77,21 @@ func _init(options: Array, value_of: Callable, panel_size: Vector2, look: GameTh
 	done_button.name = "Done"
 	done_button.custom_minimum_size = Vector2(300, HubTheme.TARGET)
 	done_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN  # far from Start (bottom right)
-	box.add_child(done_button)
+	if paged:
+		done_button.custom_minimum_size.x = 190
+		tabs.add_child(done_button)
+		box.add_child(tabs)
+	else:
+		box.add_child(done_button)
+
+
+func _add_row(parent: VBoxContainer, spec: Dictionary, value_of: Callable, width: float, t: GameTheme) -> void:
+	var row := OptionRow.new(spec, str(value_of.call(str(spec.key))), width, t)
+	row.changed.connect(func(k: String, v: String): changed.emit(k, v))
+	parent.add_child(row)
+	rows[str(spec.key)] = row
+
+func _show_page(i: int) -> void:
+	for j in page_boxes.size():
+		page_boxes[j].visible = i==j
+		page_buttons[j].disabled = i==j

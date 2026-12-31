@@ -18,7 +18,7 @@ func reset(rules: BeatLogic) -> void:
 func step(rules: BeatLogic, dt: float) -> void:
 	if automatic and rules.index < rules.notes.size():
 		var n: Dictionary = rules.notes[rules.index]
-		desired_lane = rules.locked_route if rules.locked_route >= 0 else int(n.lane)
+		desired_lane = rules.locked_route if rules.route_is_locked(n) else int(n.lane)
 		desired_rpm = rules.target_rpm(n)
 		if str(n.get("kind","pulse")) == "charge":
 			var required := rules.charge_target(n,desired_lane)*80.0 / maxf(1.0,30.0+rules.resistance_for_lane(desired_lane)*3.0)
