@@ -40,7 +40,7 @@ private playlist manifest, but not the audio files.
   or cadence automatically switches to keyboard mode.
 - **P**: pause/resume. **Esc**: return to the menu.
 
-Select any of the three visual themes and independent workout and game
+Select any of the four visual themes and independent workout and game
 difficulty settings before starting. Scores, combo and accuracy use the
 shared BeatRide rules. Steering to the correct lane while pedaling now scores independently of the displayed target cadence; cadence and power award bonuses. Standard Studio charts mark every other beat except for lane-change gaps, with at least 2.5 seconds to adjust resistance. The highway shows a countdown when a lane change is next. Simulated wattage is a fictional effort signal and
 must not be used for real workout calibration. Automatic demonstration
@@ -73,3 +73,7 @@ The standalone simulator is a development harness, not a replacement for the
 OpenRide application. Physical hardware, Android release build, and actual
 Windows visual rendering remain unverified. The packaged source is not a
 compiled Windows executable; your local Godot installation runs it.
+
+## Fantasy main stage
+
+Original AI-generated fantasy festival architecture (no real festival or DJ depiction), three animated LED walls, 14-band local-audio spectrum, and beat-grid-reactive moving lights. Select Fantasy main stage and Normal or Reduced stage lighting. Reduced slows and dims the visual patterns; it does not change hit rules. The pre-rendered WebP texture and lightweight 2D effects are intended to keep GPU cost modest. Live audio frequency data only comes from BeatRide’s own local playback; external music can use the matched chart timing, not a captured stream. The full hardware render, live stage appearance and frame rate need a Windows/Bike+ playtest.

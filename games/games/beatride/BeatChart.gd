@@ -65,7 +65,13 @@ static func parse_track(raw: Variant, folder: String = "") -> Dictionary:
 		if audio != audio.get_file() or audio.contains(":") or audio.contains("\\") or audio.get_extension().to_lower() not in ["mp3", "ogg", "wav"]:
 			return {"error": "Audio must be an MP3, OGG or WAV filename beside the manifest."}
 		audio = folder.path_join(audio)
-	return {"title": str(raw.title), "artist": str(raw.get("artist", "")), "duration": float(duration), "notes": clean, "audio": audio}
+	var parsed := {"title": str(raw.title), "artist": str(raw.get("artist", "")), "duration": float(duration), "notes": clean, "audio": audio}
+	# Optional Studio timing metadata drives visuals only, never scoring.
+	if number(raw.get("bpm")) and float(raw.bpm) >= 40.0 and float(raw.bpm) <= 240.0:
+		parsed.bpm = float(raw.bpm)
+	if number(raw.get("beat_offset")) and absf(float(raw.beat_offset)) <= 12.0:
+		parsed.beat_offset = float(raw.beat_offset)
+	return parsed
 
 static func matching(tracks: Array, title: String, artist: String, duration: float) -> Dictionary:
 	for track in tracks:
@@ -81,4 +87,4 @@ static func demo() -> Dictionary:
 		# Practice also leaves time to turn the knob before a lane change.
 		for n in (5 if phrase+1 < lanes.size() and lanes[phrase] != lanes[phrase+1] else 8):
 			notes.append({"t": 3.0 + phrase * 6.0 + n * 0.75, "lane": lanes[phrase], "rpm": 75.0 + (phrase % 3) * 5.0, "hold": 0.5 if n == 4 else 0.0})
-	return {"title": "Training circuit", "artist": "Silent practice", "duration": 94.0, "notes": notes, "audio": ""}
+	return {"title": "Training circuit", "artist": "Silent practice", "duration": 94.0, "bpm":160.0, "beat_offset":0.0, "notes": notes, "audio": ""}

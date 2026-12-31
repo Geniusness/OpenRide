@@ -13,7 +13,8 @@ var state := "menu"
 var library_path := ""
 var local_mode := false
 var is_playlist := false
-var selected_theme := "festival"
+var selected_theme := "fantasy"
+var reduced_lighting := false
 var selected_difficulty := "standard"
 var selected_intensity := "steady"
 var selected_strategy := "separate"
@@ -43,8 +44,10 @@ var ended := false
 func _ready() -> void:
 	# Geometry, chart interpretation and hit rules come from the real mini-game.
 	highway = BeatHighway.new()
+	highway.style = selected_theme
 	add_child(highway)
 	player = AudioStreamPlayer.new()
+	player.bus = BeatStageAudio.setup("Master")
 	add_child(player)
 	player.finished.connect(func(): ended = true)
 	_build_ui()
@@ -65,6 +68,8 @@ func _ready() -> void:
 		call_deferred("_smoke_audio")
 	elif "--beatride-manual-smoke" in OS.get_cmdline_user_args():
 		call_deferred("_smoke_manual")
+	elif "--beatride-stage-smoke" in OS.get_cmdline_user_args():
+		call_deferred("_smoke_stage")
 
 func _label(text: String, size: int, color := Color("e5eefc")) -> Label:
 	var label := Label.new()
@@ -127,7 +132,7 @@ func _build_ui() -> void:
 	top.size = Vector2(1780,70)
 	top.add_theme_constant_override("separation",24)
 	hud.add_child(top)
-	var brand := _label("BEATRIDE / DESKTOP 0.4",31,Color("56e7d9"))
+	var brand := _label("BEATRIDE / DESKTOP 0.5",31,Color("56e7d9"))
 	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(brand)
 	source_label = _label("SIMULATED RIDER",24,Color("a1b3ce"))
@@ -183,7 +188,7 @@ func _build_ui() -> void:
 	var choices := HBoxContainer.new()
 	choices.add_theme_constant_override("separation",16)
 	column.add_child(choices)
-	_add_option(choices,"Visual theme",["Neon festival","Retro arcade","Performance"],0,func(i): selected_theme = ["festival","arcade","performance"][i]; highway.style=selected_theme; highway.queue_redraw())
+	_add_option(choices,"Visual theme",["Fantasy main stage","Neon festival","Retro arcade","Performance"],0,func(i): selected_theme = ["fantasy","festival","arcade","performance"][i]; highway.style=selected_theme; highway.queue_redraw())
 	_add_option(choices,"Game difficulty",["Easy","Standard","Hard"],1,func(i): selected_difficulty = ["easy","standard","hard"][i])
 	_add_option(choices,"Workout intensity",["Light","Steady","Strong"],1,func(i): selected_intensity = ["light","steady","strong"][i])
 	var choices2 := HBoxContainer.new()
@@ -191,6 +196,7 @@ func _build_ui() -> void:
 	column.add_child(choices2)
 	_add_option(choices2,"Difficulty mode",["Separate","Combined","Adaptive"],0,func(i): selected_strategy = ["separate","combined","adaptive"][i])
 	_add_option(choices2,"Resistance center",["25%","35%","45%","55%"],1,func(i): center = [25.0,35.0,45.0,55.0][i])
+	_add_option(choices2,"Stage lighting",["Normal","Reduced"],0,func(i): reduced_lighting=i==1; highway.reduced_effects=reduced_lighting; highway.queue_redraw())
 	start_button = _button("START RIDE  →",_start)
 	start_button.add_theme_color_override("font_color",Color("56e7d9"))
 	column.add_child(start_button)
@@ -300,6 +306,7 @@ func _prepare_track() -> bool:
 	highway.chart = chart
 	highway.rules = rules
 	highway.style = selected_theme
+	highway.reduced_effects = reduced_lighting
 	clock = 0.0
 	ended = false
 	return true
@@ -497,3 +504,33 @@ func _smoke_manual() -> void:
 	_show_menu()
 	await get_tree().create_timer(.2).timeout
 	get_tree().quit()
+
+
+func _smoke_stage() -> void:
+	if tracks.is_empty():
+		printerr("Stage smoke requires local audio.")
+		get_tree().quit(1)
+		return
+	songs.select(1)
+	selected_theme = "fantasy"
+	auto_box.button_pressed = true
+	_start()
+	var peak := 0.0
+	var count := 0
+	for i in 20:
+		await get_tree().create_timer(.2).timeout
+		var bins := BeatStageAudio.sample()
+		count = bins.size()
+		for value in bins:
+			peak = maxf(peak,value)
+		highway.stage.update(chart,clock)
+	if not rules or state != "playing" or clock < 2.5 or count != 14 or float(chart.get("bpm",0)) <= 0 or player.bus != BeatStageAudio.BUS:
+		printerr("Stage setup failed: clock ",clock," bands ",count," BPM ",chart.get("bpm",0))
+		get_tree().quit(1)
+		return
+	# The headless audio driver may emit silence; log measured magnitudes
+	# separately rather than pretending a silent sample is a live spectrum.
+	print("Stage setup passed: ",count," frequency bands, grid ",chart.bpm," BPM, peak ",peak)
+	_show_menu()
+	await get_tree().create_timer(.2).timeout
+	get_tree().quit(0 if peak > 0.02 else 2)

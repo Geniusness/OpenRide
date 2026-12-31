@@ -9,7 +9,10 @@ func check(ok: bool, label: String) -> void:
 
 func _initialize() -> void:
 	var raw := {"title":"Original test chart","artist":"Test","duration":10,"notes":[{"t":1,"lane":2,"rpm":80},{"t":4,"lane":3,"rpm":80,"hold":2}]}
+	raw["bpm"] = 124.0
+	raw["beat_offset"] = 0.125
 	var chart := BeatChart.parse_track(raw)
+	check(chart.get("bpm") == 124.0 and chart.get("beat_offset") == 0.125,"visual beat grid preserved")
 	check(not chart.has("error"),"valid chart")
 	check(BeatChart.matching([chart],"Original test chart","Test",10) == chart,"match metadata and duration")
 	check(BeatChart.matching([chart],"Original test chart","Wrong artist",10).is_empty(),"wrong artist rejected")

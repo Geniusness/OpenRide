@@ -34,7 +34,8 @@ func info() -> GameInfo:
 	i.stars_per_minute = true
 	i.star_thresholds = {"easy":[500,1200,2400],"standard":[500,1200,2400],"hard":[500,1200,2400]}
 	i.options = [
-		{"key":"look","label":"Visual theme","choices":["festival","arcade","performance"],"labels":["Neon festival","Retro arcade","Performance"],"default":"festival"},
+		{"key":"look","label":"Visual theme","choices":["festival","fantasy","arcade","performance"],"labels":["Neon festival","Fantasy main stage","Retro arcade","Performance"],"default":"festival"},
+		{"key":"lighting","label":"Stage lighting","choices":["normal","reduced"],"labels":["Normal","Reduced motion & light"],"default":"normal","where":"hub"},
 		{"key":"strategy","label":"Difficulty mode","choices":["separate","combined","adaptive"],"labels":["Separate","Combined","Adaptive"],"default":"separate","where":"hub","group":"Ride calibration"},
 		{"key":"intensity","label":"Workout intensity (separate/adaptive)","choices":["light","steady","strong"],"labels":["Light","Steady","Strong"],"default":"steady","where":"hub","group":"Ride calibration"},
 		{"key":"resistance","label":"Resistance center","choices":["25","35","45","55"],"labels":["25%","35%","45%","55%"],"default":"35","where":"hub","group":"Ride calibration"},
@@ -51,7 +52,7 @@ func _ready() -> void:
 	highway = BeatHighway.new()
 	add_child(highway)
 	player = AudioStreamPlayer.new()
-	player.bus = "Music"
+	player.bus = BeatStageAudio.setup("Music")
 	add_child(player)
 
 func _on_prepare(_seg: Dictionary) -> void:
@@ -62,6 +63,7 @@ func _on_prepare(_seg: Dictionary) -> void:
 	logic.configure(difficulty, option("strategy"), option("intensity"), float(option("resistance")), ftp)
 	highway.rules = logic
 	highway.style = option("look")
+	highway.reduced_effects = option("lighting") == "reduced"
 	# Do not mix the previous mini-game's music with an external or local song.
 	AudioDirector.stop_music(0.1)
 	var library_path := LIBRARY_FILE
@@ -160,6 +162,9 @@ func _on_resume() -> void:
 func _on_option_changed(key: String, value: String) -> void:
 	if key == "look":
 		highway.style = value
+		highway.queue_redraw()
+	elif key == "lighting":
+		highway.reduced_effects = value == "reduced"
 		highway.queue_redraw()
 
 func _on_finish_requested() -> void:

@@ -17,7 +17,7 @@ with TemporaryDirectory() as tmp:
     (root / "music").mkdir()
     for name in ("project.godot", "Desktop.gd", "Desktop.tscn", "SimulatedRider.gd", "test_desktop.gd"):
         shutil.copy2(HERE / name, game)
-    for name in ("BeatChart.gd", "BeatHighway.gd", "BeatLogic.gd"):
+    for name in ("BeatChart.gd", "BeatHighway.gd", "BeatLogic.gd", "BeatStageAudio.gd", "BeatFestivalStage.gd", "FantasyFestival.webp"):
         shutil.copy2(REPO / "games/games/beatride" / name, game)
     for name in ("LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"):
         shutil.copy2(REPO / name, root)
