@@ -79,6 +79,21 @@ func test_every_hub_option_appears_on_its_game_screen() -> void:
 		await _settle(2)
 
 
+func test_beatride_music_and_all_primary_controls_fit() -> void:
+	var screen := await _open("beatride")
+	var primary := ["source", "play_mode", "scoring", "routes", "look", "lighting"]
+	assert_int(screen.left.get_child_count()).is_equal(primary.size())
+	for i in primary.size():
+		var row: Control = screen.option_controls[primary[i]]
+		assert_bool(screen.left.get_child(i) == row).is_true()
+		assert_float(row.position.y + row.size.y).is_less_equal(GameScreen.BODY_BOTTOM - GameScreen.BODY_TOP + 0.5)
+	# The existing calibration panel remains available.
+	screen.open_more()
+	await _settle()
+	for key in ["strategy", "intensity", "resistance", "spacing"]:
+		assert_bool(screen.option_controls.has(key)).is_true()
+
+
 func test_a_row_pick_is_saved_per_rider_at_once() -> void:
 	var screen := await _open("safe_cracker")
 	var info := GameRegistry.info("safe_cracker")

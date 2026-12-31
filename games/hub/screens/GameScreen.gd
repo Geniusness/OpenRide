@@ -77,7 +77,10 @@ func build() -> void:
 	left.add_theme_constant_override("separation", int(HubTheme.GAP))
 	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(left)
-	if card_options.is_empty():
+	# BeatRide has six primary controls. At the hub's 120px touch target
+	# and 24px gaps they require 840px of the available 875px. A 300px
+	# poster would clip the last controls; render the controls directly.
+	if card_options.is_empty() and game_id != "beatride":
 		left.add_child(HubCard.new(_poster(), POSTER, queue, false))
 		if not rows.is_empty():
 			left.add_child(HubTheme.heading("Your game"))
@@ -118,7 +121,7 @@ func build() -> void:
 		HubPrefs.set_game_pick(rider_id, game_id, pick)
 		_show_best())
 	right.add_child(difficulty)
-	if not card_options.is_empty():
+	if not card_options.is_empty() or game_id == "beatride":
 		right.add_child(_best_row())
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL

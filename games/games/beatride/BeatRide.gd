@@ -34,16 +34,16 @@ func info() -> GameInfo:
 	i.stars_per_minute = true
 	i.star_thresholds = {"easy":[500,1200,2400],"standard":[500,1200,2400],"hard":[500,1200,2400]}
 	i.options = [
+		{"key":"source","label":"Music source","choices":["external","local","training"],"labels":["Music app","Local library","Silent practice"],"default":"local" if FileAccess.file_exists(LIBRARY_FILE) else "training","where":"hub"},
+		{"key":"play_mode","label":"Session","choices":["single","playlist"],"labels":["One song","Playlist"],"default":"single","where":"hub"},
+		{"key":"scoring","label":"Scoring mode","choices":["hybrid","rhythm","cadence","power"],"labels":["Hybrid","Rhythm","Cadence","Power"],"default":"hybrid","where":"hub"},
+		{"key":"routes","label":"Route choice","choices":["on","off"],"labels":["On","Off"],"default":"on","where":"hub"},
 		{"key":"look","label":"Visual theme","choices":["festival","fantasy","arcade","performance"],"labels":["Neon festival","Fantasy main stage","Retro arcade","Performance"],"default":"fantasy"},
 		{"key":"lighting","label":"Stage lighting","choices":["normal","reduced"],"labels":["Normal","Reduced motion & light"],"default":"normal","where":"hub"},
 		{"key":"strategy","label":"Difficulty mode","choices":["separate","combined","adaptive"],"labels":["Separate","Combined","Adaptive"],"default":"separate","where":"hub","group":"Ride calibration"},
 		{"key":"intensity","label":"Workout intensity (separate/adaptive)","choices":["light","steady","strong"],"labels":["Light","Steady","Strong"],"default":"steady","where":"hub","group":"Ride calibration"},
 		{"key":"resistance","label":"Resistance center","choices":["25","35","45","55"],"labels":["25%","35%","45%","55%"],"default":"45","where":"hub","group":"Ride calibration"},
 		{"key":"spacing","label":"Resistance lane spacing","choices":["4","6","8","10"],"labels":["4%","6%","8%","10%"],"default":"8","where":"hub","group":"Ride calibration"},
-		{"key":"scoring","label":"Scoring mode","choices":["hybrid","rhythm","cadence","power"],"labels":["Hybrid","Rhythm","Cadence","Power"],"default":"hybrid","where":"hub"},
-		{"key":"routes","label":"Route choice","choices":["on","off"],"labels":["On","Off"],"default":"on","where":"hub"},
-		{"key":"source","label":"Music source","choices":["external","local","training"],"labels":["Music app","Local library","Silent practice"],"default":"external","where":"hub"},
-		{"key":"play_mode","label":"Session","choices":["single","playlist"],"labels":["One song","Playlist"],"default":"single","where":"hub"},
 	]
 	i.summary_stats = [{"key":"hits","label":"Hits"},{"key":"accuracy_pct","label":"Accuracy","suffix":"%"},{"key":"best_combo","label":"Best combo"},{"key":"pulse_points","label":"Pulse"},{"key":"flow_points","label":"Flow"},{"key":"charge_points","label":"Charge"}]
 	return i
