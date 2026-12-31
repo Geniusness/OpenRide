@@ -25,6 +25,8 @@ val telemetryInDebug: Boolean = localProps.getProperty("telemetry.debug")?.trim(
 // keeps Debug and Release events apart (aptabase.com/docs/build-modes), so a debugReal built
 // without the flag - a local install on a test bike - reports as Debug, not as real riders.
 val isReleaseBuild: Boolean = providers.gradleProperty("openride.release").orNull == "true"
+// Preview installs separately from the upstream app and never offers its APK updates.
+val isBeatRidePreview: Boolean = providers.gradleProperty("beatride.preview").orNull == "true"
 
 android {
     namespace = "dev.digitalducktape.openride"
@@ -88,14 +90,17 @@ android {
         //     ./gradlew :app:installDebugReal
         create("debugReal") {
             initWith(getByName("debug"))
-            applicationIdSuffix = ".real"
-            versionNameSuffix = "-real"
+            applicationIdSuffix = if (isBeatRidePreview) ".real.beatride" else ".real"
+            versionNameSuffix = if (isBeatRidePreview) "-beatride-preview" else "-real"
+            if (isBeatRidePreview) {
+                resValue("string", "app_name", "BeatRide Preview")
+            }
             buildConfigField("boolean", "USE_REAL_BIKE_SENSOR", "true")
             // This is the build published to the bike, so it updates from the `real` asset.
-            buildConfigField("String", "UPDATE_APK_ASSET_INFIX", "\"real\"")
+            buildConfigField("String", "UPDATE_APK_ASSET_INFIX", if (isBeatRidePreview) "\"beatride-preview\"" else "\"real\"")
             // The published bike build is the one that reports (once the rider opts in). Its events
             // count as Release only when built by the release recipe; other installs are Debug.
-            buildConfigField("boolean", "TELEMETRY_SEND", "true")
+            buildConfigField("boolean", "TELEMETRY_SEND", (!isBeatRidePreview).toString())
             buildConfigField("boolean", "TELEMETRY_DEBUG_EVENTS", (!isReleaseBuild).toString())
             matchingFallbacks += "debug"
             // Bike-only build: arm64 alone (initWith copied debug's emulator ABI too).
