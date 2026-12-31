@@ -14,6 +14,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - name: Require persistent signing secrets
+        env:
+          BEATRIDE_KEYSTORE_BASE64: ${{ secrets.BEATRIDE_KEYSTORE_BASE64 }}
+          BEATRIDE_KEYSTORE_PASSWORD: ${{ secrets.BEATRIDE_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$BEATRIDE_KEYSTORE_BASE64" || -z "$BEATRIDE_KEYSTORE_PASSWORD" ]]; then
+            echo "::error::Persistent BeatRide signing secrets are missing. Run the one-time setup in tools/beatride-signing."
+            exit 1
+          fi
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
@@ -23,10 +33,39 @@ jobs:
       - uses: ./.github/actions/setup-godot
       - name: Build real-sensor preview APK
         run: ./gradlew :app:assembleDebugReal -Pbeatride.preview=true --no-daemon
+      - name: Sign and verify preview APK
+        env:
+          BEATRIDE_KEYSTORE_BASE64: ${{ secrets.BEATRIDE_KEYSTORE_BASE64 }}
+          BEATRIDE_KEYSTORE_PASSWORD: ${{ secrets.BEATRIDE_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key_dir=$(mktemp -d "$RUNNER_TEMP/beatride-signing.XXXXXX")
+          trap 'rm -rf "$key_dir"' EXIT
+          printf '%s' "$BEATRIDE_KEYSTORE_BASE64" | base64 --decode > "$key_dir/beatride.p12"
+          unset BEATRIDE_KEYSTORE_BASE64
+          apksigner=$(find "${ANDROID_HOME:?}/build-tools" -name apksigner -type f | sort -V | tail -n 1)
+          test -x "$apksigner"
+          expected=$(keytool -exportcert -alias beatride -storetype PKCS12 \
+            -keystore "$key_dir/beatride.p12" -storepass:env BEATRIDE_KEYSTORE_PASSWORD | sha256sum | awk '{print $1}')
+          mkdir -p preview
+          "$apksigner" sign --ks "$key_dir/beatride.p12" --ks-type PKCS12 \
+            --ks-key-alias beatride --ks-pass env:BEATRIDE_KEYSTORE_PASSWORD \
+            --key-pass env:BEATRIDE_KEYSTORE_PASSWORD \
+            --out preview/BeatRide-BikePlus-preview.apk \
+            app/build/outputs/apk/debugReal/app-debugReal.apk
+          unset BEATRIDE_KEYSTORE_PASSWORD
+          "$apksigner" verify --verbose --print-certs preview/BeatRide-BikePlus-preview.apk > "$key_dir/verified.txt"
+          actual=$(awk '/Signer #1 certificate SHA-256 digest:/ {print tolower($NF)}' "$key_dir/verified.txt")
+          count=$(awk '/^Signer #[0-9]+ certificate SHA-256 digest:/ {n++} END {print n+0}' "$key_dir/verified.txt")
+          if [[ "$actual" != "$expected" || "$count" != 1 ]]; then
+            echo "::error::APK signing certificate did not match the persistent key."
+            exit 1
+          fi
+          printf 'Signing certificate SHA-256: %s\n' "$actual" > preview/SIGNING-CERT.txt
+          echo "Verified preview APK signature."
       - name: Package preview and checksum
         run: |
-          mkdir -p preview
-          cp app/build/outputs/apk/debugReal/app-debugReal.apk preview/BeatRide-BikePlus-preview.apk
           cd preview
           sha256sum BeatRide-BikePlus-preview.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
