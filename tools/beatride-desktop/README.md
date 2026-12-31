@@ -41,10 +41,19 @@ private playlist manifest, but not the audio files.
 - **P**: pause/resume. **Esc**: return to the menu.
 
 Select any of the four visual themes and independent workout and game
-difficulty settings before starting. Scores, combo and accuracy use the
-shared BeatRide rules. Pulse scores correct steering while pedaling, Flow (cyan) scores time inside the cadence range, and Charge (gold) scores time at or above the displayed power target. Flow and Charge need 65% qualifying time, and award proportionally up to 100 base points. Pulse awards 80–120 depending on lane. Combo increases up to 2×. Separate Pulse/Flow/Charge totals appear in the results. Existing manifests automatically receive mixed challenge types without changing marker timestamps or lane-change gaps; explicit kind fields can specify challenges. The prototype does not yet offer branching routes or per-song saved bests. Standard Studio charts mark every other beat except for lane-change gaps, with at least 2.5 seconds to adjust resistance. The highway shows a countdown when a lane change is next. Simulated wattage is a fictional effort signal and
-must not be used for real workout calibration. Automatic demonstration
-does not represent a real effort or personal-best result.
+difficulty settings before starting. Choose scoring: Hybrid, Rhythm, Cadence,
+or Power. Pulse scores correct steering while pedaling; Flow (cyan) requires
+the displayed cadence range; Charge (gold) requires the displayed power
+threshold. Sustained sections award points continuously, with 65% qualifying
+time needed to preserve combo. The original score stays even if you miss
+part of a hold. On optional branching sections, select Recovery ×1,
+Standard ×1.25 or Push ×1.5 with resistance; the first valid route locks.
+Lane spacing is selectable (4/6/8/10 points); the default center 45% and
+8-point spacing yield 29/37/45/53/61%. Transition markers may be omitted to
+make room for wider lane changes, but beat times and source charts stay intact.
+Simulated wattage is fictional and is not for real workout calibration.
+Automatic demonstration does not represent a real effort or personal best.
+
 
 ## Developers
 
@@ -80,3 +89,11 @@ Original AI-generated fantasy festival architecture (no real festival or DJ depi
 
 ## Version 0.7
 More prominent targets, challenge-specific shapes and hit effects; coordinated audio-reactive LED visuals and architectural lighting. Reduced mode dims/slows and simplifies the lighting, disables laser fans and removes particles. Charge scheduling is more regular on suitable higher-lane runs. Markers and resistance-change spacing are preserved. Demo simulation uses song-clock substeps so rendering stalls do not normally lose hits; auto miss diagnostics appear in the Godot console. Manual scoring still requires actual simulated keyboard input.
+
+
+## Version 0.8
+Selectable scoring, configurable wider resistance lanes, sustained challenges,
+and selectable alternative routes. Long sections award continuous points.
+Existing chart files and music are compatible. The original stage art remains;
+branch trails, visual beat ticks, target readouts and transition warnings are
+updated. Actual Bike+ and Windows visual checks remain pending for this build.

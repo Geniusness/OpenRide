@@ -40,7 +40,7 @@ func _initialize() -> void:
 	manual.set_track(pulse)
 	check(manual.advance(1.0,0,35,0,true)==0,"stationary rider gets no points")
 	var model := BeatLogic.new()
-	model.configure("standard","separate","steady",35,150)
+	model.configure("standard","separate","steady",35,150,4.0)
 	model.set_track(chart)
 	for frame in range(1,21):
 		model.advance(frame*0.05,80,35,100,true)
@@ -56,10 +56,10 @@ func _initialize() -> void:
 	check(model.workout == 2 and is_equal_approx(model.target_power,90),"combined intensity")
 	model.configure("hard","separate","light",35,150)
 	check(model.workout == 0 and is_equal_approx(model.target_power,37.5),"separate intensity")
-	model.configure("hard","adaptive","light",35,150)
+	model.configure("hard","adaptive","light",35,150,4.0)
 	var old_window := model.window
 	for i in 8:
-		model._score_challenge({"kind":"pulse","lane":2},true,1.0)
+		model._judge({"kind":"pulse","lane":2},true,1.0,1.0,2)
 	check(model.window < old_window and model.workout == 0,"adaptive challenge independent of effort")
 	model.set_track(chart)
 	model.advance(4.0,80,39,100,false)
@@ -73,12 +73,37 @@ func _initialize() -> void:
 	test.set_track(mixed)
 	for frame in range(1,201):
 		var t := frame*0.05
-		test.advance(t,60 if t < 4 else 80,35,100 if t < 7 else 0,true)
+		test.advance(t,60 if t <= 4 else 80,35,100 if t < 7 else 0,true)
 	check(test.hits == 2 and test.misses == 2,"flow fails outside cadence and charge fails below power independently")
 	check(test.type_points.pulse > 0 and test.type_points.flow == 0 and test.type_points.charge > 0,"separate scoring buckets")
 	check(test.type_hits.charge == 1 and test.type_total.charge == 2,"charge threshold and no over-target reward")
 	var legacy := BeatLogic.prepare_notes(BeatChart.demo().notes)
-	check(legacy.size() == BeatChart.demo().notes.size(),"legacy conversion preserves note count")
+	check(legacy.size() < BeatChart.demo().notes.size(),"legacy conversion groups beat markers")
 	check(legacy.any(func(n): return n.kind == "flow") and legacy.any(func(n): return n.kind == "charge"),"legacy charts have both special challenge types")
+	var branch := {"t":2.0,"lane":2,"rpm":80.0,"hold":10.0,"kind":"charge","routes":[1,2,3]}
+	var scores: Array = []
+	for chosen in [1,2,3]:
+		var route := BeatLogic.new()
+		route.configure("standard","separate","steady",45,150,8.0,"hybrid",true)
+		route.notes = [branch]
+		route.last_time = 0.0
+		for frame in range(1,241):
+			route.advance(frame*0.05,80.0,route.resistance_for_lane(chosen),200.0,true)
+		check(route.hits==1 and route.earned>0,"route clears")
+		scores.append(route.earned)
+	check(is_equal_approx(scores[1]/scores[0],1.25) and is_equal_approx(scores[2]/scores[0],1.5),"route multipliers")
+	var partial := BeatLogic.new()
+	partial.configure("standard","separate","steady",45,150,8.0,"hybrid",true)
+	partial.notes=[branch]
+	partial.last_time=0.0
+	for frame in range(1,121):
+		partial.advance(frame*0.05,80.0,partial.resistance_for_lane(1),200.0,true)
+	var saved := partial.earned
+	check(partial.locked_route==1 and saved>0,"route locks and awards live points")
+	partial.advance(4.0,80.0,partial.resistance_for_lane(1),200.0,true)
+	check(is_equal_approx(partial.earned,saved),"backward clock never re-awards")
+	for frame in range(121,241):
+		partial.advance(frame*0.05,80.0,partial.resistance_for_lane(3),200.0,true)
+	check(is_equal_approx(partial.earned,saved) and partial.misses==1,"switching route cannot double score; partial points kept")
 	print("BeatRide focused checks: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(0 if failures==0 else 1)

@@ -71,7 +71,7 @@ func _draw() -> void:
 	if rules == null:
 		return
 	var notes: Array = rules.notes
-	var trail := 3.6
+	var trail := maxf(5.0,3.0+rules.lane_spacing*0.5)
 	var end := rules.index
 	while end < mini(notes.size(),rules.index+60) and float(notes[end].t)-clock <= trail:
 		end += 1
@@ -88,41 +88,14 @@ func _draw() -> void:
 			c = Color("53e9ff")
 		elif kind == "charge":
 			c = Color("ffbd57")
-		var lane_coord := float(note.lane)+0.5
-		if hold > 0:
-			var tail := clampf(1.0-(ahead+hold)/trail,0,1)
-			_quad(lane_coord-0.28,lane_coord+0.28,tail,z,Color(c,0.20))
-			_quad(lane_coord-0.19,lane_coord+0.19,tail,z,Color(c,0.43))
-			draw_line(_p(lane_coord-0.28,tail),_p(lane_coord-0.28,z),Color(c,0.72),2,true)
-			draw_line(_p(lane_coord+0.28,tail),_p(lane_coord+0.28,z),Color(c,0.72),2,true)
-		var center := _p(lane_coord,z)
-		var width := lerpf(16,70,z)
-		var height := lerpf(5,18,z) if fantasy else lerpf(5,17,z)
-		var poly := PackedVector2Array()
-		# The three challenges differ by geometry as well as by color.
-		match kind:
-			"flow":
-				poly = PackedVector2Array([center+Vector2(-width,-height),center+Vector2(width,-height),center+Vector2(width,height),center+Vector2(-width,height)])
-			"charge":
-				poly = PackedVector2Array([center+Vector2(-width,height),center+Vector2(0,-height*1.3),center+Vector2(width,height),center+Vector2(0,height*0.45)])
-			_:
-				poly = PackedVector2Array([center+Vector2(-width,0),center+Vector2(-width*0.62,-height),center+Vector2(width*0.62,-height),center+Vector2(width,0),center+Vector2(width*0.62,height),center+Vector2(-width*0.62,height)])
-		if not reduced_effects:
-			for glow in [1.22,1.10]:
-				var outer := PackedVector2Array()
-				for vertex in poly:
-					outer.append(center+(vertex-center)*float(glow))
-				draw_colored_polygon(outer,Color(c,0.13))
-		draw_colored_polygon(poly,Color(c,0.95))
-		var edge := poly.duplicate()
-		edge.append(poly[0])
-		draw_polyline(edge,Color(1,1,1,0.85),2,true)
-		if z > 0.55:
-			var tag := "PULSE" if kind == "pulse" else ("%d RPM" % int(rules.target_rpm(note)) if kind == "flow" else "%d W" % ceili(rules.charge_target(note)))
-			if kind == "charge":
-				_label(center+Vector2(0,-height*1.5-4),tag,int(lerpf(15,21,z)),Color("ffcf84"),true)
-			else:
-				_label(center+Vector2(0,6),tag,int(lerpf(14,20,z)),ink,true)
+		for option_lane in rules.route_lanes(note):
+			var option_color := c
+			if note.has("routes"):
+				var rank := rules.route_lanes(note).find(option_lane)
+				option_color = [Color("4fe6bc"),Color("62c7ff"),Color("ffb457")][rank]
+				if j==rules.index and rules.locked_route>=0 and int(option_lane)!=rules.locked_route:
+					continue
+			_draw_marker(note,int(option_lane),option_color,z,hold,ahead,trail,ink,fantasy,kind)
 	var position := _p(rules.lane+0.5,1)
 	# Rider reticle stays ABOVE the resistance labels and clear of their text.
 	var cursor := position-Vector2(0,23)
@@ -154,7 +127,7 @@ func _draw() -> void:
 		_label(Vector2(960,154),str(chart.get("title","BeatRide")).left(55),32,Color.WHITE,true)
 		_label(Vector2(960,196),status.left(100),25,accent,true)
 		_hud(Vector2(150,270),Vector2(1510,270),notes,palette,accent,false)
-	if fantasy and ((not status.begins_with("Auto rider") and not status.begins_with("Pulse:")) or rules.index >= notes.size() or chart.is_empty()):
+	if fantasy and ((not status.begins_with("Auto rider") and not status.begins_with("Choose a route")) or rules.index >= notes.size() or chart.is_empty()):
 		_label(Vector2(960,182),status.left(80),22,accent,true)
 	var total := maxf(1,float(chart.get("duration",1)))
 	draw_rect(Rect2(520,914 if fantasy else 862,880,6),Color(accent,0.15))
@@ -178,31 +151,78 @@ func _hud(left: Vector2, right: Vector2, notes: Array, palette: Array, accent: C
 	if rules.index < notes.size():
 		var next: Dictionary = notes[rules.index]
 		var kind := str(next.get("kind","pulse"))
-		var color := _kind_color(kind,Color(palette[int(next.lane)+2]))
+		var chosen := rules.selected_lane(next)
+		var color := _kind_color(kind,Color(palette[chosen+2]))
 		var ahead := float(next.t)-clock
-		_label(left+Vector2(0,75),"%s  ·  LANE %d" % [kind.to_upper(),int(next.lane)+1],24,color)
-		var target := "%d%%" % roundi(rules.resistance_for_lane(int(next.lane)))
+		_label(left+Vector2(0,75),"%s  ·  %s" % [kind.to_upper(),("CHOOSE ROUTE" if rules.locked_route<0 else ["RECOVERY","STANDARD","PUSH"][rules.route_lanes(next).find(chosen)]) if next.has("routes") else "LANE %d" % (chosen+1)],24,color)
+		var target := "%d%%" % roundi(rules.resistance_for_lane(chosen))
 		var actual := "%d%% NOW" % roundi(resistance)
 		if kind == "flow":
 			target = "%d–%d RPM" % [roundi(rules.target_rpm(next)-rules.rpm_tolerance),roundi(rules.target_rpm(next)+rules.rpm_tolerance)]
 			actual = "%d RPM NOW" % roundi(rpm)
 		elif kind == "charge":
-			target = "≥ %d W" % ceili(rules.charge_target(next))
+			target = "≥ %d W" % ceili(rules.charge_target(next,chosen))
 			actual = "%d W NOW" % roundi(watts)
 		_label(left+Vector2(0,113),target,34,Color.WHITE)
 		_label(left+Vector2(0,141),actual,19,muted)
 		if ahead > 0.0:
-			var ready := rules.lane == int(next.lane)
+			var ready := rules.lane in rules.route_lanes(next)
 			_label(left+Vector2(0,173),"%s  %.1fs" % ["READY" if ready else "CHANGE LANE",ahead],22,color)
 		elif float(next.hold) > 0.0:
 			var progress := rules.active_fraction(next)
 			draw_rect(Rect2(left+Vector2(0,157),Vector2(288,6)),Color(color,0.18))
 			draw_rect(Rect2(left+Vector2(0,157),Vector2(288*progress,6)),color)
-			_label(left+Vector2(0,188),"HOLD  %d%%  /  65%%" % roundi(progress*100),19,color)
-	_label(right,"ACCURACY",19,muted)
+			_label(left+Vector2(0,188),"%ds LEFT  /  %d%% GOOD" % [ceili(maxf(0.0,float(next.t)+float(next.hold)-clock)),roundi(progress*100)],19,color)
+	_label(right,"ACCURACY  ·  "+rules.scoring_mode.to_upper(),19,muted)
 	_label(right+Vector2(0,43),"%d%%" % roundi(rules.accuracy()*100),42,Color.WHITE)
 	for i in 3:
 		var kind: String = ["pulse","flow","charge"][i]
 		var label_color := _kind_color(kind,accent)
 		_label(right+Vector2(0,77+i*31),kind.to_upper(),20,label_color)
 		_label(right+Vector2(147,77+i*31),"%d" % roundi(rules.type_points[kind]),22,Color.WHITE)
+
+func _draw_marker(note: Dictionary, chosen: int, c: Color, z: float, hold: float, ahead: float, trail: float, ink: Color, fantasy: bool, kind: String) -> void:
+	var lane_coord := float(chosen)+0.5
+	if hold > 0:
+		var tail := clampf(1.0-(ahead+hold)/trail,0,1)
+		_quad(lane_coord-0.28,lane_coord+0.28,tail,z,Color(c,0.20))
+		_quad(lane_coord-0.19,lane_coord+0.19,tail,z,Color(c,0.43))
+		draw_line(_p(lane_coord-0.28,tail),_p(lane_coord-0.28,z),Color(c,0.72),2,true)
+		draw_line(_p(lane_coord+0.28,tail),_p(lane_coord+0.28,z),Color(c,0.72),2,true)
+		# Retain beat timing as visual ticks inside longer sections.
+		for tick in note.get("ticks",[]):
+			var tick_ahead := float(tick)-clock
+			if float(tick)>=float(note.t) and tick_ahead>=0.0 and tick_ahead<=trail:
+				var tick_z := 1.0-tick_ahead/trail
+				draw_line(_p(lane_coord-0.18,tick_z),_p(lane_coord+0.18,tick_z),Color(c,0.75),2,true)
+	var center := _p(lane_coord,z)
+	var width := lerpf(16,70,z)
+	var height := lerpf(5,18,z) if fantasy else lerpf(5,17,z)
+	var poly := PackedVector2Array()
+	# The three challenges differ by geometry as well as by color.
+	match kind:
+		"flow":
+			poly = PackedVector2Array([center+Vector2(-width,-height),center+Vector2(width,-height),center+Vector2(width,height),center+Vector2(-width,height)])
+		"charge":
+			poly = PackedVector2Array([center+Vector2(-width,height),center+Vector2(0,-height*1.3),center+Vector2(width,height),center+Vector2(0,height*0.45)])
+		_:
+			poly = PackedVector2Array([center+Vector2(-width,0),center+Vector2(-width*0.62,-height),center+Vector2(width*0.62,-height),center+Vector2(width,0),center+Vector2(width*0.62,height),center+Vector2(-width*0.62,height)])
+	if not reduced_effects:
+		for glow in [1.22,1.10]:
+			var outer := PackedVector2Array()
+			for vertex in poly:
+				outer.append(center+(vertex-center)*float(glow))
+			draw_colored_polygon(outer,Color(c,0.13))
+	draw_colored_polygon(poly,Color(c,0.95))
+	var edge := poly.duplicate()
+	edge.append(poly[0])
+	draw_polyline(edge,Color(1,1,1,0.85),2,true)
+	if note.has("routes") and z>0.55:
+		var name: String = ["RECOVERY","STANDARD","PUSH"][rules.route_lanes(note).find(chosen)]
+		_label(center+Vector2(0,-height*1.5-10),"%s ×%s" % [name,str(rules.route_multiplier(note,chosen))],int(lerpf(12,20,z)),Color.WHITE,true)
+	if z > 0.55:
+		var tag := "PULSE" if kind == "pulse" else ("%d RPM" % int(rules.target_rpm(note)) if kind == "flow" else "%d W" % ceili(rules.charge_target(note,chosen)))
+		if kind == "charge":
+			_label(center+Vector2(0,height+20),tag,int(lerpf(15,21,z)),Color("ffcf84"),true)
+		else:
+			_label(center+Vector2(0,6),tag,int(lerpf(14,20,z)),ink,true)

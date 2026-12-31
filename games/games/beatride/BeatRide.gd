@@ -25,7 +25,7 @@ func info() -> GameInfo:
 	var i := GameInfo.new()
 	i.id = "beatride"
 	i.title = "BeatRide"
-	i.how_to = "Pulse: steer. Flow: hold cadence. Charge: hold target power."
+	i.how_to = "Choose your route with resistance. Hold the cadence or power target."
 	i.supports = ["minutes", "open"]
 	i.roles = [] # Song sessions are not randomly inserted into workout circuits.
 	i.tracker_mode = "off"
@@ -34,11 +34,14 @@ func info() -> GameInfo:
 	i.stars_per_minute = true
 	i.star_thresholds = {"easy":[500,1200,2400],"standard":[500,1200,2400],"hard":[500,1200,2400]}
 	i.options = [
-		{"key":"look","label":"Visual theme","choices":["festival","fantasy","arcade","performance"],"labels":["Neon festival","Fantasy main stage","Retro arcade","Performance"],"default":"festival"},
+		{"key":"look","label":"Visual theme","choices":["festival","fantasy","arcade","performance"],"labels":["Neon festival","Fantasy main stage","Retro arcade","Performance"],"default":"fantasy"},
 		{"key":"lighting","label":"Stage lighting","choices":["normal","reduced"],"labels":["Normal","Reduced motion & light"],"default":"normal","where":"hub"},
 		{"key":"strategy","label":"Difficulty mode","choices":["separate","combined","adaptive"],"labels":["Separate","Combined","Adaptive"],"default":"separate","where":"hub","group":"Ride calibration"},
 		{"key":"intensity","label":"Workout intensity (separate/adaptive)","choices":["light","steady","strong"],"labels":["Light","Steady","Strong"],"default":"steady","where":"hub","group":"Ride calibration"},
-		{"key":"resistance","label":"Resistance center","choices":["25","35","45","55"],"labels":["25%","35%","45%","55%"],"default":"35","where":"hub","group":"Ride calibration"},
+		{"key":"resistance","label":"Resistance center","choices":["25","35","45","55"],"labels":["25%","35%","45%","55%"],"default":"45","where":"hub","group":"Ride calibration"},
+		{"key":"spacing","label":"Resistance lane spacing","choices":["4","6","8","10"],"labels":["4%","6%","8%","10%"],"default":"8","where":"hub","group":"Ride calibration"},
+		{"key":"scoring","label":"Scoring mode","choices":["hybrid","rhythm","cadence","power"],"labels":["Hybrid","Rhythm","Cadence","Power"],"default":"hybrid","where":"hub"},
+		{"key":"routes","label":"Route choice","choices":["on","off"],"labels":["On","Off"],"default":"on","where":"hub"},
 		{"key":"source","label":"Music source","choices":["external","local","training"],"labels":["Music app","Local library","Silent practice"],"default":"external","where":"hub"},
 		{"key":"play_mode","label":"Session","choices":["single","playlist"],"labels":["One song","Playlist"],"default":"single","where":"hub"},
 	]
@@ -60,7 +63,7 @@ func _on_prepare(_seg: Dictionary) -> void:
 	playlist = option("play_mode") == "playlist"
 	logic = BeatLogic.new()
 	var ftp := float(params.get("ftp_watts", Session.hub.get("rider", {}).get("ftp_watts", 150)))
-	logic.configure(difficulty, option("strategy"), option("intensity"), float(option("resistance")), ftp)
+	logic.configure(difficulty, option("strategy"), option("intensity"), float(option("resistance")), ftp, float(option("spacing")), option("scoring"), option("routes") == "on")
 	highway.rules = logic
 	highway.style = option("look")
 	highway.reduced_effects = option("lighting") == "reduced"
@@ -86,7 +89,7 @@ func _on_prepare(_seg: Dictionary) -> void:
 	highway.chart = {}
 	message = "Ready"
 	# Bests are separated by source and difficulty strategy, not compared across these modes.
-	variant = "v3-%s-%s-%s-%s" % [source, option("strategy"), option("intensity"), option("resistance")]
+	variant = "v4-%s-%s-%s-%s-%s-%s-%s" % [source, option("strategy"), option("intensity"), option("resistance"), option("spacing"), option("scoring"), option("routes")]
 	if source == "training":
 		_set_chart(BeatChart.demo(),0.0)
 	elif source == "local":
@@ -142,7 +145,7 @@ func _on_frame(delta: float) -> void:
 		var points := logic.advance(clock,InputBus.cadence,InputBus.resistance,InputBus.power,valid)
 		award(points)
 		last_valid = valid
-		message = "Pulse: lane • Flow: cadence • Charge: power" if valid else "Bike sensors offline"
+		message = "Choose a route • Hold the target" if valid else "Bike sensors offline"
 		if clock >= float(chart.duration)-0.02:
 			_next_or_finish()
 	_update_stats()

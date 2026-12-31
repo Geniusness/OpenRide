@@ -18,7 +18,10 @@ var reduced_lighting := false
 var selected_difficulty := "standard"
 var selected_intensity := "steady"
 var selected_strategy := "separate"
-var center := 35.0
+var center := 45.0
+var spacing := 8.0
+var selected_scoring := "hybrid"
+var branching := true
 var total_score := 0
 var total_hits := 0
 var total_misses := 0
@@ -133,7 +136,7 @@ func _build_ui() -> void:
 	top.size = Vector2(1780,70)
 	top.add_theme_constant_override("separation",24)
 	hud.add_child(top)
-	var brand := _label("BEATRIDE / DESKTOP 0.7",31,Color("56e7d9"))
+	var brand := _label("BEATRIDE / DESKTOP 0.8",31,Color("56e7d9"))
 	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(brand)
 	source_label = _label("SIMULATED RIDER",24,Color("a1b3ce"))
@@ -156,11 +159,11 @@ func _build_ui() -> void:
 	transport_label = _label("1–5 lanes   ·   ↑ ↓ cadence",23,Color("a1b3ce"))
 	bottom.add_child(transport_label)
 	menu_panel = PanelContainer.new()
-	menu_panel.position = Vector2(445,225)
+	menu_panel.position = Vector2(445,168)
 	menu_panel.custom_minimum_size = Vector2(1030,0)
 	hud.add_child(menu_panel)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation",15)
+	column.add_theme_constant_override("separation",11)
 	menu_panel.add_child(column)
 	menu_title = _label("Choose your ride",46)
 	column.add_child(menu_title)
@@ -196,8 +199,14 @@ func _build_ui() -> void:
 	choices2.add_theme_constant_override("separation",16)
 	column.add_child(choices2)
 	_add_option(choices2,"Difficulty mode",["Separate","Combined","Adaptive"],0,func(i): selected_strategy = ["separate","combined","adaptive"][i])
-	_add_option(choices2,"Resistance center",["25%","35%","45%","55%"],1,func(i): center = [25.0,35.0,45.0,55.0][i])
+	_add_option(choices2,"Resistance center",["25%","35%","45%","55%"],2,func(i): center = [25.0,35.0,45.0,55.0][i])
 	_add_option(choices2,"Stage lighting",["Normal","Reduced"],0,func(i): reduced_lighting=i==1; highway.reduced_effects=reduced_lighting; highway.queue_redraw())
+	var choices3 := HBoxContainer.new()
+	choices3.add_theme_constant_override("separation",16)
+	column.add_child(choices3)
+	_add_option(choices3,"Scoring mode",["Hybrid","Rhythm","Cadence","Power"],0,func(i): selected_scoring = ["hybrid","rhythm","cadence","power"][i])
+	_add_option(choices3,"Lane spacing",["4%","6%","8%","10%"],2,func(i): spacing = [4.0,6.0,8.0,10.0][i])
+	_add_option(choices3,"Route choice",["On","Off"],0,func(i): branching = i == 0)
 	start_button = _button("START RIDE  →",_start)
 	start_button.add_theme_color_override("font_color",Color("56e7d9"))
 	column.add_child(start_button)
@@ -302,7 +311,7 @@ func _prepare_track() -> bool:
 		chart = chart.duplicate()
 		chart.duration = minf(float(chart.duration),stream.get_length())
 	rules = BeatLogic.new()
-	rules.configure(selected_difficulty,selected_strategy,selected_intensity,center,150.0)
+	rules.configure(selected_difficulty,selected_strategy,selected_intensity,center,150.0,spacing,selected_scoring,branching)
 	rules.set_track(chart,0.0)
 	rider.reset(rules)
 	highway.chart = chart
@@ -388,7 +397,7 @@ func _process(delta: float) -> void:
 	highway.resistance = rider.resistance
 	highway.watts = rider.watts
 	highway.clock = clock
-	highway.status = "Auto rider · following chart" if rider.automatic else "Pulse: lane · Flow: cadence · Charge: power"
+	highway.status = "Auto rider · following chart" if rider.automatic else "Choose a route · Hold the target"
 	highway.score = total_score + roundi(rules.earned)
 	highway.queue_redraw()
 	score_label.text = "SCORE  %d" % highway.score

@@ -18,16 +18,16 @@ func reset(rules: BeatLogic) -> void:
 func step(rules: BeatLogic, dt: float) -> void:
 	if automatic and rules.index < rules.notes.size():
 		var n: Dictionary = rules.notes[rules.index]
-		desired_lane = int(n.lane)
+		desired_lane = rules.locked_route if rules.locked_route >= 0 else int(n.lane)
 		desired_rpm = rules.target_rpm(n)
 		if str(n.get("kind","pulse")) == "charge":
-			var required := rules.charge_target(n)*80.0 / maxf(1.0,(rules.resistance_for_lane(desired_lane)-10.0)*4.0)
+			var required := rules.charge_target(n,desired_lane)*80.0 / maxf(1.0,30.0+rules.resistance_for_lane(desired_lane)*3.0)
 			desired_rpm = clampf(maxf(desired_rpm,required+3.0),35.0,120.0)
 	if automatic:
 		resistance = move_toward(resistance, rules.resistance_for_lane(desired_lane), 24.0 * dt)
 		rpm = move_toward(rpm, desired_rpm, 65.0 * dt)
 	# A deterministic fictional effort signal, not Peloton's power formula.
-	watts = maxf(0.0, rpm / 80.0 * (resistance - 10.0) * 4.0)
+	watts = maxf(0.0, rpm / 80.0 * (30.0 + resistance*3.0))
 
 func set_lane(rules: BeatLogic, target: int) -> void:
 	desired_lane = clampi(target, 0, 4)

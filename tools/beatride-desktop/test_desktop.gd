@@ -18,27 +18,28 @@ func _initialize() -> void:
 				quit(1)
 				return
 	for chart in charts:
-		for difficulty in ["easy","standard","hard"]:
-			var rules := BeatLogic.new()
-			rules.configure(difficulty,"separate","steady",45,150)
-			rules.set_track(chart)
-			var r := SimulatedRider.new()
-			r.automatic=true
-			r.reset(rules)
-			# Irregular wall/render clock: normal frames, slow frames and periodic
-			# 400 ms stalls. Exercise the exact desktop auto clock path.
-			var tick := 0
-			var song_time := 0.0
-			while song_time < float(chart.duration):
-				var dt := 0.40 if tick%113 == 0 else (0.045 if tick%9 == 0 else 1.0/60.0)
-				song_time = minf(float(chart.duration),song_time+dt)
-				r.advance_clock(rules,song_time,dt)
-				tick += 1
-			if rules.hits != chart.notes.size() or rules.misses > 0 or rules.earned <= 0 or rules.type_hits.charge == 0 or rules.type_hits.flow == 0:
-				printerr(chart.title," ",difficulty," unexpected result: ",rules.hits,"/",chart.notes.size()," hits, ",rules.misses," misses")
-				quit(1)
-				return
-		print(chart.title,": all three timings with frame stalls — ",chart.notes.size()," hits each")
+		for mode in ["rhythm","cadence","power","hybrid"]:
+			for difficulty in ["easy","standard","hard"]:
+				var rules := BeatLogic.new()
+				rules.configure(difficulty,"separate","steady",45,150,8.0,mode,true)
+				rules.set_track(chart)
+				if difficulty=="standard" and mode=="hybrid":
+					print("  Hybrid: ",rules.notes.filter(func(n): return n.has("routes")).size()," route choices; ",rules.notes.filter(func(n): return float(n.hold)>=5.0).size()," sustained sections")
+				var r := SimulatedRider.new()
+				r.automatic=true
+				r.reset(rules)
+				var tick := 0
+				var song_time := 0.0
+				while song_time < float(chart.duration):
+					var dt := 0.40 if tick%113 == 0 else (0.045 if tick%9 == 0 else 1.0/60.0)
+					song_time = minf(float(chart.duration),song_time+dt)
+					r.advance_clock(rules,song_time,dt)
+					tick += 1
+				if rules.hits != rules.notes.size() or rules.misses > 0 or rules.earned <= 0 or (mode=="cadence" and rules.type_hits.flow==0) or (mode=="power" and rules.type_hits.charge==0) or (mode=="rhythm" and (rules.type_hits.flow!=0 or rules.type_hits.charge!=0)):
+					printerr(chart.title," ",mode," ",difficulty," result: ",rules.hits,"/",rules.notes.size()," hits, ",rules.misses," misses, ",rules.type_hits)
+					quit(1)
+					return
+		print(chart.title,": four scoring modes × three difficulties passed")
 	var rules := BeatLogic.new()
 	rules.configure("standard","separate","steady",35,150)
 	var rider := SimulatedRider.new()
