@@ -189,15 +189,24 @@ func _draw_marker(note: Dictionary, chosen: int, c: Color, z: float, hold: float
 		_quad(lane_coord-0.19,lane_coord+0.19,tail,z,Color(c,0.43))
 		draw_line(_p(lane_coord-0.28,tail),_p(lane_coord-0.28,z),Color(c,0.72),2,true)
 		draw_line(_p(lane_coord+0.28,tail),_p(lane_coord+0.28,z),Color(c,0.72),2,true)
-		# Retain beat timing as visual ticks inside longer sections.
+		# Full luminous checkpoint gems, not thin ticks. These are scoreable.
 		for tick in note.get("ticks",[]):
 			var tick_ahead := float(tick)-clock
-			if float(tick)>=float(note.t) and tick_ahead>=0.0 and tick_ahead<=trail:
+			if tick_ahead>=0.0 and tick_ahead<=trail:
 				var tick_z := 1.0-tick_ahead/trail
-				draw_line(_p(lane_coord-0.18,tick_z),_p(lane_coord+0.18,tick_z),Color(c,0.75),2,true)
+				var pos := _p(lane_coord,tick_z)
+				var w := lerpf(8.0,44.0,tick_z)
+				var h := lerpf(2.5,7.0,tick_z)
+				var gem := PackedVector2Array([pos+Vector2(-w,0),pos+Vector2(-w*0.63,-h),pos+Vector2(w*0.63,-h),pos+Vector2(w,0),pos+Vector2(w*0.63,h),pos+Vector2(-w*0.63,h)])
+				draw_colored_polygon(gem,Color(c,0.98))
+				gem.append(gem[0])
+				draw_polyline(gem,Color.WHITE,1.2,true)
+
+	if hold > 0.0 and ahead < -0.15:
+		return
 	var center := _p(lane_coord,z)
 	var width := lerpf(16,70,z)
-	var height := lerpf(5,18,z) if fantasy else lerpf(5,17,z)
+	var height := lerpf(3,9,z) if kind == "pulse" else (lerpf(5,18,z) if fantasy else lerpf(5,17,z))
 	var poly := PackedVector2Array()
 	# The three challenges differ by geometry as well as by color.
 	match kind:
@@ -220,8 +229,8 @@ func _draw_marker(note: Dictionary, chosen: int, c: Color, z: float, hold: float
 	if note.has("routes") and z>0.55:
 		var name: String = ["RECOVERY","STANDARD","PUSH"][rules.route_lanes(note).find(chosen)]
 		_label(center+Vector2(0,-height*1.5-10),"%s ×%s" % [name,str(rules.route_multiplier(note,chosen))],int(lerpf(12,20,z)),Color.WHITE,true)
-	if z > 0.55:
-		var tag := "PULSE" if kind == "pulse" else ("%d RPM" % int(rules.target_rpm(note)) if kind == "flow" else "%d W" % ceili(rules.charge_target(note,chosen)))
+	if z > 0.55 and kind != "pulse":
+		var tag := ("%d RPM" % int(rules.target_rpm(note)) if kind == "flow" else "%d W" % ceili(rules.charge_target(note,chosen)))
 		if kind == "charge":
 			_label(center+Vector2(0,height+20),tag,int(lerpf(15,21,z)),Color("ffcf84"),true)
 		else:

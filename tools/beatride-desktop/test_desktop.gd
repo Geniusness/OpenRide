@@ -24,7 +24,10 @@ func _initialize() -> void:
 				rules.configure(difficulty,"separate","steady",45,150,8.0,mode,true)
 				rules.set_track(chart)
 				if difficulty=="standard" and mode=="hybrid":
-					print("  Hybrid: ",rules.notes.filter(func(n): return n.has("routes")).size()," route choices; ",rules.notes.filter(func(n): return float(n.hold)>=5.0).size()," sustained sections")
+					var checkpoints := 0
+					for n in rules.notes:
+						checkpoints += n.get("ticks",[]).size()
+					print("  Hybrid: ", rules.notes.size()," challenge markers + ",checkpoints," scoreable checkpoints; ",rules.notes.filter(func(n): return n.has("routes")).size()," route choices")
 				var r := SimulatedRider.new()
 				r.automatic=true
 				r.reset(rules)
@@ -35,7 +38,7 @@ func _initialize() -> void:
 					song_time = minf(float(chart.duration),song_time+dt)
 					r.advance_clock(rules,song_time,dt)
 					tick += 1
-				if rules.hits != rules.notes.size() or rules.misses > 0 or rules.earned <= 0 or (mode=="cadence" and rules.type_hits.flow==0) or (mode=="power" and rules.type_hits.charge==0) or (mode=="rhythm" and (rules.type_hits.flow!=0 or rules.type_hits.charge!=0)):
+				if rules.checkpoint_hits != rules.checkpoint_total or rules.hits != rules.notes.size() or rules.misses > 0 or rules.earned <= 0 or (mode=="cadence" and rules.type_hits.flow==0) or (mode=="power" and rules.type_hits.charge==0) or (mode=="rhythm" and (rules.type_hits.flow!=0 or rules.type_hits.charge!=0)):
 					printerr(chart.title," ",mode," ",difficulty," result: ",rules.hits,"/",rules.notes.size()," hits, ",rules.misses," misses, ",rules.type_hits)
 					quit(1)
 					return

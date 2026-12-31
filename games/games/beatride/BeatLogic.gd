@@ -31,6 +31,8 @@ var type_hits := {"pulse":0,"flow":0,"charge":0}
 var type_total := {"pulse":0,"flow":0,"charge":0}
 var hold_power_good := 0.0
 var hold_started := false
+var checkpoint_hits := 0
+var checkpoint_total := 0
 var lane := 2
 var target_power := 0.0
 var last_judgment_time := -10.0
@@ -120,6 +122,7 @@ static func prepare_notes(raw: Array, scoring: String = "hybrid", spacing: float
 		if start == 0:
 			var opening: Dictionary = raw[at].duplicate(true)
 			opening.kind = "pulse"
+			opening.generated_pulse = true
 			candidates.append(opening)
 			at += 1
 		while at < end:
@@ -152,6 +155,7 @@ static func prepare_notes(raw: Array, scoring: String = "hybrid", spacing: float
 				for i in range(at,finish):
 					var n: Dictionary = raw[i].duplicate(true)
 					n.kind = "pulse"
+					n.generated_pulse = true
 					candidates.append(n)
 			if length >= 5.0:
 				eligible += 1
@@ -187,7 +191,35 @@ static func prepare_notes(raw: Array, scoring: String = "hybrid", spacing: float
 				if float(n.hold)<5.0:
 					n.erase("routes")
 		result.append(n)
-	return result
+	# Add an extra gameplay marker between neighboring authored beat markers,
+	# only after transition trimming so resistance-change gaps remain empty.
+	# Do not insert markers into explicitly authored challenge sections.
+	var dense: Array = []
+	for n in result:
+		if not dense.is_empty():
+			var prev: Dictionary = dense.back()
+			var gap := float(n.t)-float(prev.t)
+			if n.get("generated_pulse",false) and prev.get("generated_pulse",false) and float(n.hold)==0.0 and float(prev.hold)==0.0 and int(n.lane)==int(prev.lane) and gap>=0.60 and gap<=1.50:
+				var middle: Dictionary = prev.duplicate(true)
+				middle.t = (float(n.t)+float(prev.t))*0.5
+				dense.append(middle)
+		if n.has("ticks"):
+			var beats: Array = []
+			var t0 := float(n.t)
+			var t1 := t0+float(n.hold)
+			var last := t0
+			for tick in n.ticks:
+				if float(tick)<=t0+0.001 or float(tick)>t1+0.001:
+					continue
+				var gap := float(tick)-last
+				if gap>=0.60 and gap<=1.50:
+					beats.append((last+float(tick))*0.5)
+				if float(tick)<t1-0.001:
+					beats.append(float(tick))
+				last = float(tick)
+			n.ticks = beats
+		dense.append(n)
+	return dense
 
 func route_lanes(note: Dictionary) -> Array:
 	return note.get("routes",[int(note.lane)])
@@ -267,6 +299,7 @@ func advance(t: float, rpm: float, resistance: float, watts: float, valid: bool)
 				if n.has("routes") and locked_route<0 and pedaling and lane in route_lanes(n):
 					locked_route = lane
 				var selected := selected_lane(n)
+				var qualifies := false
 				var match_input := lane==selected and pedaling and (not n.has("routes") or locked_route>=0)
 				if match_input:
 					hold_good += elapsed
@@ -276,13 +309,30 @@ func advance(t: float, rpm: float, resistance: float, watts: float, valid: bool)
 						hold_cadence_good += elapsed
 					if power_match:
 						hold_power_good += elapsed
-					var qualifies := (kind=="pulse") or (kind=="flow" and cadence_match) or (kind=="charge" and power_match)
+					qualifies = (kind=="pulse") or (kind=="flow" and cadence_match) or (kind=="charge" and power_match)
 					if qualifies:
 						# Earn continuously; temporary misses pause scoring rather than
 						# deleting points earned earlier in a long challenge.
 						var gained := elapsed*90.0*route_multiplier(n,selected)*combo_multiplier()
 						points += gained
 						type_points[kind] += gained
+				# Score each crossed checkpoint once without changing the hold's
+				# clearance, accuracy weighting or combo. No points during a gap.
+				for tick in n.get("ticks",[]):
+					if float(tick)<=previous or float(tick)>t or float(tick)<=at or float(tick)>=at+hold:
+						continue
+					checkpoint_total += 1
+					if not qualifies or float(tick)<t-dt-0.001:
+						continue
+					checkpoint_hits += 1
+					var bonus := 25.0*route_multiplier(n,selected)*combo_multiplier()
+					points += bonus
+					type_points[kind] += bonus
+					last_judgment_time = t
+					last_judgment_lane = selected
+					last_judgment_kind = kind
+					last_judgment_hit = true
+					last_result = "BEAT +%d" % roundi(bonus)
 			if t<at+hold:
 				break
 			var fraction := active_fraction(n)

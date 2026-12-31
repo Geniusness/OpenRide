@@ -136,7 +136,7 @@ func _build_ui() -> void:
 	top.size = Vector2(1780,70)
 	top.add_theme_constant_override("separation",24)
 	hud.add_child(top)
-	var brand := _label("BEATRIDE / DESKTOP 0.8",31,Color("56e7d9"))
+	var brand := _label("BEATRIDE / DESKTOP 0.9",31,Color("56e7d9"))
 	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(brand)
 	source_label = _label("SIMULATED RIDER",24,Color("a1b3ce"))

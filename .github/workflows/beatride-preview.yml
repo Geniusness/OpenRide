@@ -48,6 +48,13 @@ jobs:
           test -x "$apksigner"
           expected=$(keytool -exportcert -alias beatride -storetype PKCS12 \
             -keystore "$key_dir/beatride.p12" -storepass:env BEATRIDE_KEYSTORE_PASSWORD | sha256sum | awk '{print $1}')
+          # Pin the owner's public certificate fingerprint, not any secret.
+          pinned=b81d33e0e6dfba5a5491e335de1747b77fa0470ac0682449b120183e1b2b9144
+          echo "Keystore certificate SHA-256: $expected"
+          if [[ "$expected" != "$pinned" ]]; then
+            echo "::error::Keystore certificate does not match the owner's original fingerprint."
+            exit 1
+          fi
           mkdir -p preview
           "$apksigner" sign --ks "$key_dir/beatride.p12" --ks-type PKCS12 \
             --ks-key-alias beatride --ks-pass env:BEATRIDE_KEYSTORE_PASSWORD \
@@ -56,8 +63,12 @@ jobs:
             app/build/outputs/apk/debugReal/app-debugReal.apk
           unset BEATRIDE_KEYSTORE_PASSWORD
           "$apksigner" verify --verbose --print-certs preview/BeatRide-BikePlus-preview.apk > "$key_dir/verified.txt"
-          actual=$(awk '/Signer #1 certificate SHA-256 digest:/ {print tolower($NF)}' "$key_dir/verified.txt")
-          count=$(awk '/^Signer #[0-9]+ certificate SHA-256 digest:/ {n++} END {print n+0}' "$key_dir/verified.txt")
+          # Only public certificate/verification information is printed.
+          cat "$key_dir/verified.txt"
+          mapfile -t fingerprints < <(awk 'tolower($0) ~ /signer #[0-9]+ certificate sha-256 digest:/ {sub(/^.*[Dd]igest:[[:space:]]*/, ""); gsub(/[:[:space:]]/, ""); print tolower($0)}' "$key_dir/verified.txt")
+          count=${#fingerprints[@]}
+          actual=${fingerprints[0]:-}
+          echo "Parsed signer count: $count; APK certificate SHA-256: $actual"
           if [[ "$actual" != "$expected" || "$count" != 1 ]]; then
             echo "::error::APK signing certificate did not match the persistent key."
             exit 1

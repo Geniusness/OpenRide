@@ -97,3 +97,6 @@ and selectable alternative routes. Long sections award continuous points.
 Existing chart files and music are compatible. The original stage art remains;
 branch trails, visual beat ticks, target readouts and transition warnings are
 updated. Actual Bike+ and Windows visual checks remain pending for this build.
+
+## Version 0.9
+Dense beat markers appear in stable-lane sequences and sustained routes. Sustained checkpoint gems earn bonus points when you meet the current target, without changing the 65% hold clearance threshold. Lane-change gaps and existing music files/manifest are retained.

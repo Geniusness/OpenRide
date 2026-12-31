@@ -89,7 +89,7 @@ func _on_prepare(_seg: Dictionary) -> void:
 	highway.chart = {}
 	message = "Ready"
 	# Bests are separated by source and difficulty strategy, not compared across these modes.
-	variant = "v4-%s-%s-%s-%s-%s-%s-%s" % [source, option("strategy"), option("intensity"), option("resistance"), option("spacing"), option("scoring"), option("routes")]
+	variant = "v5-%s-%s-%s-%s-%s-%s-%s" % [source, option("strategy"), option("intensity"), option("resistance"), option("spacing"), option("scoring"), option("routes")]
 	if source == "training":
 		_set_chart(BeatChart.demo(),0.0)
 	elif source == "local":

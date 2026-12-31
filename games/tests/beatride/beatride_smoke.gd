@@ -105,5 +105,20 @@ func _initialize() -> void:
 	for frame in range(121,241):
 		partial.advance(frame*0.05,80.0,partial.resistance_for_lane(3),200.0,true)
 	check(is_equal_approx(partial.earned,saved) and partial.misses==1,"switching route cannot double score; partial points kept")
+	var dense_rhythm := BeatLogic.prepare_notes(BeatChart.demo().notes,"rhythm",8.0,true)
+	check(dense_rhythm.size()>BeatChart.demo().notes.size(),"denser stable-lane gameplay markers")
+	var checkpoints := BeatLogic.new()
+	checkpoints.configure("standard","separate","steady",45,150,8.0,"hybrid",true)
+	var checkpoint_branch := branch.duplicate(true)
+	checkpoint_branch.ticks = [3.0,4.0,5.0,6.0,7.0,8.0,9.0,10.0,11.0]
+	checkpoints.notes = [checkpoint_branch]
+	checkpoints.last_time = 0.0
+	for frame in range(1,241):
+		var t := frame*0.05
+		checkpoints.advance(t,80,checkpoints.resistance_for_lane(2 if t<=6.0 else 3),200.0,true)
+	check(checkpoints.checkpoint_hits==4 and checkpoints.checkpoint_total==9,"checkpoint rewards only locked route")
+	var checkpoint_score := checkpoints.earned
+	checkpoints.advance(5.0,80,45,200,true)
+	check(checkpoints.earned==checkpoint_score,"checkpoint cannot replay after backwards seek")
 	print("BeatRide focused checks: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(0 if failures==0 else 1)
