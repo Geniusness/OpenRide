@@ -56,7 +56,13 @@ static func parse_track(raw: Variant, folder: String = "") -> Dictionary:
 			if previous_lane != -1 and t - lane_since < 1.5:
 				return {"error": "Resistance lanes must last at least 1.5 seconds: " + raw.title}
 			lane_since = t
-		clean.append({"t": t, "lane": lane, "rpm": float(rpm), "hold": float(hold)})
+		var kind = n.get("kind", "")
+		if not kind is String or kind not in ["", "pulse", "flow", "charge"] or (kind in ["flow","charge"] and float(hold) <= 0.0):
+			return {"error": "Invalid challenge type or duration: " + raw.title}
+		var item := {"t": t, "lane": lane, "rpm": float(rpm), "hold": float(hold)}
+		if kind != "":
+			item.kind = kind
+		clean.append(item)
 		previous_time = t
 		previous_lane = lane
 	var audio := str(raw.get("audio", ""))

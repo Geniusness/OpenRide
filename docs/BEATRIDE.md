@@ -5,7 +5,7 @@ BeatRide is an original mini-game within OpenRide, not a clone of another game's
 ## How to play
 1. Enter Games > BeatRide. Select music source, theme, and one song or playlist.
 2. Under More options, select difficulty mode, workout intensity and a comfortable resistance center; the existing Easy/Standard/Hard selector controls game difficulty.
-3. Keep resistance within the five adjacent four-point bands, shown at the hit line. Target cadence appears on each pulse. Correct steering while actively pedaling earns base points. Hold notes require staying in the lane. Matching cadence and reaching a modest FTP-relative power target add bounded bonuses rather than blocking lane scoring.
+3. Keep resistance within the five adjacent four-point bands, shown at the hit line. Pulse markers require the correct lane while actively pedaling; Flow intervals require cadence in the displayed range; Charge intervals require the displayed FTP-relative power threshold. All use the selected lane and award bounded points.
 4. Start with **Silent practice** to test without needing a music library. On desktop, use OpenRide's existing [ / ] keys for resistance, +/- for cadence, P for pause and Esc to end. For one song, choose Open length to avoid a timed hard stop. A playlist session can end when the rider chooses.
 
 The four themes are Neon festival, Fantasy main stage, Retro arcade and Performance. Fantasy main stage uses an original AI-generated architectural plate, three programmatically animated LED displays, a dedicated 14-band local-audio analyzer and beat-grid lighting. Normal and Reduced stage lighting are selectable. External playback uses chart timing only, not captured music. Rendering/performance on the bike remain unverified. The three difficulty modes are Separate (independent workout intensity and timing), Combined (Easy/Standard/Hard also selects intensity), and Adaptive (adjusts timing/cadence tolerance, not physical effort). Settings are stored per rider by OpenRide's GameOptions.
@@ -42,13 +42,13 @@ Use OpenRide's Games hub and select BeatRide. Example manifest with an illustrat
   ]
 }
 ```
-Notes use seconds, lane 0–4, cadence 50–110 RPM, optional hold length in seconds. Titles and artists must match media metadata (case-insensitive), and the source duration must be within two seconds of the chart. A library may omit audio for external playback; no file is fetched. Resistance lane runs must last at least 1.5 seconds before another lane change; repeated pulses inside a lane can be substantially closer. Studio-generated charts reserve at least 2.5 seconds of clear space before each new lane; the highway shows a transition countdown; overlapping holds, invalid numbers and paths are rejected. Track IDs and version-specific matching or calibration will need a more robust library manager.
+Notes use seconds, lane 0–4, cadence 50–110 RPM, optional hold length in seconds and optional kind ("pulse", "flow", "charge"); Flow and Charge require a positive hold duration. Titles and artists must match media metadata (case-insensitive), and the source duration must be within two seconds of the chart. A library may omit audio for external playback; no file is fetched. Resistance lane runs must last at least 1.5 seconds before another lane change; repeated pulses inside a lane can be substantially closer. Studio-generated charts reserve at least 2.5 seconds of clear space before each new lane; the highway shows a transition countdown; overlapping holds, invalid numbers and paths are rejected. Track IDs and version-specific matching or calibration will need a more robust library manager.
 
 ## Development decisions and limitations
 - Use a lightweight 2D procedural track and isolated rules rather than forking Cadence Karaoke's 3D scene/audio engine. This keeps original art, low GPU complexity and the existing framework.
 - Add only a new game/catalog entry and additive music metadata; preserve existing games, sensor code, recording, and upstream license.
 - No automatic resistance or multiplayer. Keep the game out of random circuits (custom plans can still include it).
-- Score is a prototype; denser charts award more points per minute and star threshold tuning, per-song leaderboards and adaptive-rider calibration are pending. Stars and game results use the existing OpenRide scoring system, not a normalized per-song high-score database.
+- Score v2 is a prototype; denser charts award more points per minute and star threshold tuning, per-song leaderboards and adaptive-rider calibration are pending. Stars and game results use the existing OpenRide scoring system, not a normalized per-song high-score database.
 - BeatRide Studio now provides local batch audio analysis, a chart generator/editor, playback preview, and playlist export. See [Studio instructions](../tools/beatride-studio/README.md). Android Storage Access Framework importing, accessible source switching, per-song bests and real-device verification remain next milestones.
 - Full OpenRide clone/build unavailable in this execution environment (GitHub direct Git transport restricted); original files are edited through the GitHub connector. Only a focused Godot 4.8 harness and pure rules checks were executed. The actual pinned Godot 4.7.2 project, Kotlin compilation, visual rendering and hardware/media-session behavior still need validation. Nothing was installed on a bike.
 
@@ -61,3 +61,10 @@ Notes use seconds, lane 0–4, cadence 50–110 RPM, optional hold length in sec
 godot --headless --path games --script res://tests/beatride/beatride_smoke.gd
 ```
 OpenRide registry, hub catalog and bridge contract tests should also run when the full toolchain is available.
+
+## Scoring v2 (desktop 0.6)
+- Pulse: 80–120 base points depending on lane, while actively pedaling. No cadence or power bonus is required.
+- Flow (cyan): remain in the target cadence band and lane for at least 65% of the interval. Charge (gold): remain in the lane at or above a rider-relative power threshold for at least 65% of the interval. Each awards up to 100 base points, scaled by qualifying time. Excess power does not increase points.
+- All successful markers build a shared combo, increasing the multiplier by 0.25 every eight successes up to 2×; misses reset the combo. Separate category totals appear in the HUD and results. Accuracy counts cleared markers.
+- Existing charts automatically get mixed challenges on selected stable lane runs. The first and last markers of a run stay Pulse; interior intervals can become Flow or Charge. Original times, lanes and marker count remain unchanged, and transition gaps are preserved. This is a deterministic mapping from existing chart structure, not detection of musical drops. An explicit per-marker kind overrides the automatic assignment.
+- Old OpenRide bests are kept separate via the v2 variant key. Alternative routes and song-specific personal-best storage are not yet implemented. The desktop simulation uses fictional watts and a provisional 150 W FTP. Real-bike target calibration and star thresholds still need a device playtest.

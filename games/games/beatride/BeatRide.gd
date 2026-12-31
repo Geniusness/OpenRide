@@ -25,7 +25,7 @@ func info() -> GameInfo:
 	var i := GameInfo.new()
 	i.id = "beatride"
 	i.title = "BeatRide"
-	i.how_to = "Turn resistance to select a lane. Match cadence and power for bonus points."
+	i.how_to = "Pulse: steer. Flow: hold cadence. Charge: hold target power."
 	i.supports = ["minutes", "open"]
 	i.roles = [] # Song sessions are not randomly inserted into workout circuits.
 	i.tracker_mode = "off"
@@ -42,7 +42,7 @@ func info() -> GameInfo:
 		{"key":"source","label":"Music source","choices":["external","local","training"],"labels":["Music app","Local library","Silent practice"],"default":"external","where":"hub"},
 		{"key":"play_mode","label":"Session","choices":["single","playlist"],"labels":["One song","Playlist"],"default":"single","where":"hub"},
 	]
-	i.summary_stats = [{"key":"hits","label":"Hits"},{"key":"accuracy_pct","label":"Accuracy","suffix":"%"},{"key":"best_combo","label":"Best combo"}]
+	i.summary_stats = [{"key":"hits","label":"Hits"},{"key":"accuracy_pct","label":"Accuracy","suffix":"%"},{"key":"best_combo","label":"Best combo"},{"key":"pulse_points","label":"Pulse"},{"key":"flow_points","label":"Flow"},{"key":"charge_points","label":"Charge"}]
 	return i
 
 func target_text(_seg: Dictionary) -> String:
@@ -86,7 +86,7 @@ func _on_prepare(_seg: Dictionary) -> void:
 	highway.chart = {}
 	message = "Ready"
 	# Bests are separated by source and difficulty strategy, not compared across these modes.
-	variant = "%s-%s-%s-%s" % [source, option("strategy"), option("intensity"), option("resistance")]
+	variant = "v2-%s-%s-%s-%s" % [source, option("strategy"), option("intensity"), option("resistance")]
 	if source == "training":
 		_set_chart(BeatChart.demo(),0.0)
 	elif source == "local":
@@ -142,7 +142,7 @@ func _on_frame(delta: float) -> void:
 		var points := logic.advance(clock,InputBus.cadence,InputBus.resistance,InputBus.power,valid)
 		award(points)
 		last_valid = valid
-		message = "Match the lane • cadence and power earn bonuses" if valid else "Bike sensors offline"
+		message = "Pulse: lane • Flow: cadence • Charge: power" if valid else "Bike sensors offline"
 		if clock >= float(chart.duration)-0.02:
 			_next_or_finish()
 	_update_stats()
@@ -280,6 +280,8 @@ func _update_stats() -> void:
 	stats["misses"] = logic.misses
 	stats["accuracy_pct"] = roundi(logic.accuracy()*100)
 	stats["best_combo"] = logic.best_combo
+	for kind in ["pulse","flow","charge"]:
+		stats[kind+"_points"] = roundi(logic.type_points[kind])
 
 func _display() -> void:
 	highway.clock = clock

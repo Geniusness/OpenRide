@@ -70,7 +70,7 @@ func _draw() -> void:
 			_label(_p(i+0.5,1.0)+Vector2(0,36), "%d%%" % int(rules.resistance_for_lane(i)),26,lane_color,true)
 	if rules == null:
 		return
-	var notes: Array = chart.get("notes",[])
+	var notes: Array = rules.notes
 	var trail := 3.6
 	var end := rules.index
 	while end < mini(notes.size(),rules.index+60) and float(notes[end].t)-clock <= trail:
@@ -82,7 +82,12 @@ func _draw() -> void:
 		if ahead + hold < -rules.window:
 			continue
 		var z := clampf(1.0-ahead/trail,0,1)
+		var kind := str(note.get("kind","pulse"))
 		var c := Color(palette[int(note.lane)+2])
+		if kind == "flow":
+			c = Color("53e9ff")
+		elif kind == "charge":
+			c = Color("ffbd57")
 		var lane_coord := float(note.lane)+0.5
 		if hold > 0:
 			var tail := clampf(1.0-(ahead+hold)/trail,0,1)
@@ -94,7 +99,7 @@ func _draw() -> void:
 		draw_colored_polygon(poly,Color(c,0.92))
 		draw_polyline(PackedVector2Array([poly[0],poly[1],poly[2],poly[3],poly[4],poly[5],poly[0]]),Color.WHITE,2,true)
 		if z > 0.55:
-			_label(center+Vector2(0,6),"%d" % int(rules.target_rpm(note)),int(lerpf(15,23,z)),ink,true)
+			_label(center+Vector2(0,6),"P" if kind == "pulse" else ("%d" % int(rules.target_rpm(note)) if kind == "flow" else "%dW" % ceili(rules.charge_target(note))),int(lerpf(15,23,z)),ink,true)
 	var position := _p(rules.lane+0.5,1)
 	draw_arc(position,42,0,TAU,48,Color(accent,0.28),14,true)
 	draw_arc(position,35,0,TAU,48,accent,5,true)
@@ -116,13 +121,13 @@ func _draw() -> void:
 		if rules.index < notes.size():
 			var next: Dictionary = notes[rules.index]
 			_label(Vector2(left_x,stat_y+113),"NEXT LANE  %d" % (int(next.lane)+1),22,Color(palette[int(next.lane)+2]))
-			_label(Vector2(left_x,stat_y+143),"TARGET  %d RPM" % int(rules.target_rpm(next)),21,Color("a4b3c8"))
+			_label(Vector2(left_x,stat_y+143),rules.challenge_text(next),21,Color("a4b3c8"))
 			if rules.index > 0 and int(notes[rules.index-1].lane) != int(next.lane) and float(next.t) > clock:
 				var ready := rules.lane == int(next.lane)
 				_label(Vector2(left_x,stat_y+173),"%s  %.1fs" % ["LANE READY" if ready else "CHANGE NOW",float(next.t)-clock],22,Color(palette[int(next.lane)+2]))
 		_label(Vector2(right_x,stat_y),"ACCURACY",21,Color("a4b3c8"))
 		_label(Vector2(right_x,stat_y+48),"%d%%" % roundi(rules.accuracy()*100),48,Color.WHITE)
-		_label(Vector2(right_x,stat_y+81),"POWER BONUS ≥ %d W" % int(rules.target_power),19,accent)
+		_label(Vector2(right_x,stat_y+81),"P %d  /  F %d  /  C %d" % [int(rules.type_points.pulse),int(rules.type_points.flow),int(rules.type_points.charge)],19,accent)
 	else:
 		_label(Vector2(960,154),str(chart.get("title","BeatRide")).left(55),32,Color.WHITE,true)
 		_label(Vector2(960,196),status.left(100),25,accent,true)
@@ -132,13 +137,13 @@ func _draw() -> void:
 		if rules.index < notes.size():
 			var next: Dictionary = notes[rules.index]
 			_label(Vector2(230,440),"NEXT LANE  %d" % (int(next.lane)+1),24,Color(palette[int(next.lane)+2]))
-			_label(Vector2(230,475),"TARGET  %d RPM" % int(rules.target_rpm(next)),22,Color("a4b3c8"))
+			_label(Vector2(230,475),rules.challenge_text(next),22,Color("a4b3c8"))
 			if rules.index > 0 and int(notes[rules.index-1].lane) != int(next.lane) and float(next.t) > clock:
 				var ready := rules.lane == int(next.lane)
 				_label(Vector2(230,515),"%s  %.1fs" % ["LANE READY" if ready else "CHANGE NOW",float(next.t)-clock],24,Color(palette[int(next.lane)+2]))
 		_label(Vector2(1510,285),"ACCURACY",21,Color("a4b3c8"))
 		_label(Vector2(1510,344),"%d%%" % roundi(rules.accuracy()*100),54,Color.WHITE)
-		_label(Vector2(1510,385),"POWER BONUS ≥ %d W" % int(rules.target_power),19,accent)
+		_label(Vector2(1510,385),"P %d  /  F %d  /  C %d" % [int(rules.type_points.pulse),int(rules.type_points.flow),int(rules.type_points.charge)],19,accent)
 	var total := maxf(1,float(chart.get("duration",1)))
 	draw_rect(Rect2(520,914 if fantasy else 862,880,6),Color(accent,0.15))
 	draw_rect(Rect2(520,914 if fantasy else 862,880*clampf(clock/total,0,1),6),accent)

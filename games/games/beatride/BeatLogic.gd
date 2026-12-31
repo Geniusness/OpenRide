@@ -19,6 +19,10 @@ var last_time := -1.0
 var hold_good := 0.0
 var hold_elapsed := 0.0
 var hold_cadence_good := 0.0
+var type_points := {"pulse":0.0,"flow":0.0,"charge":0.0}
+var type_hits := {"pulse":0,"flow":0,"charge":0}
+var type_total := {"pulse":0,"flow":0,"charge":0}
+var hold_power_good := 0.0
 var hold_started := false
 var lane := 2
 var target_power := 0.0
@@ -39,7 +43,7 @@ func configure(level: String, strategy: String, intensity: String, center: float
 	target_power = ftp * [0.25, 0.40, 0.60][workout]
 
 func set_track(chart: Dictionary, at: float = 0.0) -> void:
-	notes = chart.get("notes", [])
+	notes = prepare_notes(chart.get("notes", []))
 	index = 0
 	combo = 0
 	last_result = ""
@@ -74,48 +78,103 @@ func accuracy() -> float:
 func target_rpm(note: Dictionary) -> float:
 	return clampf(float(note.rpm) + [-5.0, 0.0, 5.0][workout], 50.0, 110.0)
 
+# Legacy charts retain every marker and lane-change gap. Selected stable
+# runs become continuous cadence/power intervals between adjacent markers.
+# Explicit author-specified kinds always override automatic classification.
+static func prepare_notes(raw: Array) -> Array:
+	var result := raw.duplicate(true)
+	var start := 0
+	var phrase := 0
+	while start < result.size():
+		var end := start + 1
+		while end < result.size() and int(result[end].lane) == int(result[start].lane):
+			end += 1
+		var kind := "pulse"
+		if end-start >= 3:
+			if phrase % 3 == 1:
+				kind = "flow"
+			elif phrase % 3 == 2 and int(result[start].lane) >= 2:
+				kind = "charge"
+			elif phrase % 3 == 2:
+				kind = "flow"
+		for i in range(start,end):
+			var n: Dictionary = result[i]
+			if n.has("kind"):
+				continue
+			n.kind = "pulse"
+			# Leave the first and last markers as ordinary pulses for transitions.
+			if kind != "pulse" and i > start and i+1 < end:
+				var gap := float(result[i+1].t)-float(n.t)
+				if gap >= 0.25 and gap <= 1.8:
+					n.kind = kind
+					n.hold = maxf(float(n.hold),gap-0.035)
+		phrase += 1
+		start = end
+	return result
+
+func charge_target(note: Dictionary) -> float:
+	# Bounded rider-relative threshold, with an easier target in lighter lanes.
+	return ftp * [0.35,0.45,0.55][workout] * (0.8 + float(note.lane)*0.1)
+
+func challenge_text(note: Dictionary) -> String:
+	match str(note.get("kind","pulse")):
+		"flow":
+			var rpm := target_rpm(note)
+			return "FLOW  %d–%d RPM" % [roundi(rpm-rpm_tolerance),roundi(rpm+rpm_tolerance)]
+		"charge":
+			return "CHARGE  ≥ %d W" % ceili(charge_target(note))
+		_:
+			return "PULSE  LANE %d" % (int(note.lane)+1)
+
 func advance(t: float, rpm: float, resistance: float, watts: float, valid: bool) -> float:
 	select_lane(resistance)
 	if not valid:
 		skip_to(t)
 		return 0.0
 	if t < last_time - 0.08 or t - last_time > 1.25:
-		# Seek/resume: never replay awarded notes, never gift points on skipped notes.
 		skip_to(t)
 		return 0.0
-	var dt := clampf(t - last_time, 0.0, 0.2)
+	var previous := last_time
+	var dt := clampf(t - previous, 0.0, 0.2)
 	last_time = t
 	var points := 0.0
 	while index < notes.size():
 		var n: Dictionary = notes[index]
 		var at := float(n.t)
 		var hold := float(n.hold)
-		# Steering is the primary scoring action; keeping the cadence in range
-		# and reaching target power add bonuses rather than silently rejecting hits.
+		var kind := str(n.get("kind","pulse"))
 		var match_input := lane == int(n.lane) and rpm >= 35.0 and absf(resistance - resistance_center) <= 10.6
 		var cadence_match := absf(rpm - target_rpm(n)) <= rpm_tolerance
-		# Nearby pulses must not be blocked behind an expired earlier note.
+		var power_match := watts >= charge_target(n)
 		var hit_window := window
 		if index+1 < notes.size():
 			hit_window = minf(window,maxf(0.08,(float(notes[index+1].t)-at)*0.8))
 		if t < at - hit_window:
 			break
 		if hold > 0.0:
-			if t >= at and t <= at + hold:
+			var elapsed := clampf(minf(t,at+hold)-maxf(previous,at),0.0,dt)
+			if elapsed > 0.0:
 				hold_started = true
-				hold_elapsed += dt
+				hold_elapsed += elapsed
 				if match_input:
-					hold_good += dt
+					hold_good += elapsed
 					if cadence_match:
-						hold_cadence_good += dt
+						hold_cadence_good += elapsed
+					if power_match:
+						hold_power_good += elapsed
 			if t < at + hold:
 				break
-			var cleared := hold_started and hold_elapsed >= hold * 0.70 and hold_good >= hold * 0.65
-			points += _judge(cleared, hold_good >= hold * 0.9, watts, hold_cadence_good >= hold * 0.65)
+			var good := hold_good
+			if kind == "flow":
+				good = hold_cadence_good
+			elif kind == "charge":
+				good = hold_power_good
+			var fraction := clampf(good/hold,0.0,1.0)
+			points += _score_challenge(n,fraction >= 0.65,fraction)
 		elif t >= at and t <= at + hit_window and match_input:
-			points += _judge(true, absf(t - at) <= hit_window * 0.4, watts, cadence_match)
+			points += _score_challenge(n,true,1.0)
 		elif t > at + hit_window:
-			points += _judge(false, false, watts)
+			points += _score_challenge(n,false,0.0)
 		else:
 			break
 		index += 1
@@ -127,23 +186,27 @@ func _reset_hold() -> void:
 	hold_good = 0.0
 	hold_elapsed = 0.0
 	hold_cadence_good = 0.0
+	hold_power_good = 0.0
 	hold_started = false
 
-func _judge(hit: bool, perfect: bool, watts: float, cadence_match := true) -> float:
+func _score_challenge(note: Dictionary, hit: bool, fraction: float) -> float:
+	var kind := str(note.get("kind","pulse"))
+	type_total[kind] += 1
 	var points := 0.0
 	if hit:
 		hits += 1
 		combo += 1
 		best_combo = maxi(combo, best_combo)
-		last_result = ("BEAT LOCK" if perfect else "CADENCE HIT") if cadence_match else "LANE HIT"
-		var multiplier := 1.0 + minf(3.0, floorf(combo / 8.0) * 0.5)
-		# Small bounded power bonus, never a requirement to play or a reason to exceed one's targets.
-		var bonus := 15.0 if watts >= target_power else 0.0
-		points = ((80.0 if perfect else 55.0) + (20.0 if cadence_match else 0.0) + bonus) * multiplier
+		type_hits[kind] += 1
+		last_result = kind.to_upper() + " HIT"
+		var multiplier := 1.0 + minf(1.0, floorf(combo / 8.0) * 0.25)
+		var base := 80.0 + 10.0*float(note.lane) if kind == "pulse" else 100.0
+		points = base * clampf(fraction,0.0,1.0) * multiplier
+		type_points[kind] += points
 	else:
 		misses += 1
 		combo = 0
-		last_result = "MISSED"
+		last_result = kind.to_upper() + " MISSED"
 	if mode == "adaptive" and (hits + misses) % 8 == 0:
 		var direction := -1.0 if accuracy() > 0.88 else (1.0 if accuracy() < 0.65 else 0.0)
 		window = clampf(window + direction * 0.07, 0.35, 0.95)

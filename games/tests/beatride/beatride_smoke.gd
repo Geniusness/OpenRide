@@ -34,7 +34,7 @@ func _initialize() -> void:
 	manual.set_track(pulse)
 	var off_cadence := manual.advance(1.0,80,35,0,true)
 	var on_cadence := manual.advance(2.0,62,35,0,true)
-	check(off_cadence > 0.0 and on_cadence > off_cadence,"resistance scores without cadence match; cadence adds bonus")
+	check(off_cadence > 0.0 and is_equal_approx(on_cadence,off_cadence),"pulse scores independently of cadence match")
 	manual = BeatLogic.new()
 	manual.configure("standard","separate","steady",35,150)
 	manual.set_track(pulse)
@@ -59,7 +59,7 @@ func _initialize() -> void:
 	model.configure("hard","adaptive","light",35,150)
 	var old_window := model.window
 	for i in 8:
-		model._judge(true,true,0)
+		model._score_challenge({"kind":"pulse","lane":2},true,1.0)
 	check(model.window < old_window and model.workout == 0,"adaptive challenge independent of effort")
 	model.set_track(chart)
 	model.advance(4.0,80,39,100,false)
@@ -67,5 +67,18 @@ func _initialize() -> void:
 	check(model.select_lane(35.0) == 2,"center lane")
 	check(model.select_lane(36.8) == 2,"hysteresis")
 	check(model.select_lane(38.0) == 3,"next lane")
+	var mixed := BeatChart.parse_track({"title":"Mixed","duration":12,"notes":[{"t":1,"lane":2,"kind":"pulse"},{"t":2,"lane":2,"kind":"flow","rpm":80,"hold":2},{"t":5,"lane":2,"kind":"charge","hold":2},{"t":8,"lane":2,"kind":"charge","hold":2}]})
+	var test := BeatLogic.new()
+	test.configure("standard","separate","steady",35,150)
+	test.set_track(mixed)
+	for frame in range(1,201):
+		var t := frame*0.05
+		test.advance(t,60 if t < 4 else 80,35,100 if t < 7 else 0,true)
+	check(test.hits == 2 and test.misses == 2,"flow fails outside cadence and charge fails below power independently")
+	check(test.type_points.pulse > 0 and test.type_points.flow == 0 and test.type_points.charge > 0,"separate scoring buckets")
+	check(test.type_hits.charge == 1 and test.type_total.charge == 2,"charge threshold and no over-target reward")
+	var legacy := BeatLogic.prepare_notes(BeatChart.demo().notes)
+	check(legacy.size() == BeatChart.demo().notes.size(),"legacy conversion preserves note count")
+	check(legacy.any(func(n): return n.kind == "flow") and legacy.any(func(n): return n.kind == "charge"),"legacy charts have both special challenge types")
 	print("BeatRide focused checks: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(0 if failures==0 else 1)

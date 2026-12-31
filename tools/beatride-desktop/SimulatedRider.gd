@@ -20,6 +20,9 @@ func step(rules: BeatLogic, dt: float) -> void:
 		var n: Dictionary = rules.notes[rules.index]
 		desired_lane = int(n.lane)
 		desired_rpm = rules.target_rpm(n)
+		if str(n.get("kind","pulse")) == "charge":
+			var required := rules.charge_target(n)*80.0 / maxf(1.0,(rules.resistance_for_lane(desired_lane)-10.0)*4.0)
+			desired_rpm = clampf(maxf(desired_rpm,required+3.0),35.0,120.0)
 	if automatic:
 		resistance = move_toward(resistance, rules.resistance_for_lane(desired_lane), 24.0 * dt)
 		rpm = move_toward(rpm, desired_rpm, 65.0 * dt)

@@ -22,6 +22,7 @@ var center := 35.0
 var total_score := 0
 var total_hits := 0
 var total_misses := 0
+var totals_by_type := {"pulse":0,"flow":0,"charge":0}
 var result_rows: Array[String] = []
 var hud: Control
 var menu_panel: PanelContainer
@@ -132,7 +133,7 @@ func _build_ui() -> void:
 	top.size = Vector2(1780,70)
 	top.add_theme_constant_override("separation",24)
 	hud.add_child(top)
-	var brand := _label("BEATRIDE / DESKTOP 0.5",31,Color("56e7d9"))
+	var brand := _label("BEATRIDE / DESKTOP 0.6",31,Color("56e7d9"))
 	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(brand)
 	source_label = _label("SIMULATED RIDER",24,Color("a1b3ce"))
@@ -152,7 +153,7 @@ func _build_ui() -> void:
 	bottom.add_child(score_label)
 	effort_label = _label("0 RPM   ·   35%   ·   0 W",30)
 	bottom.add_child(effort_label)
-	transport_label = _label("1–5 lanes   ·   ↑ ↓ cadence bonus",23,Color("a1b3ce"))
+	transport_label = _label("1–5 lanes   ·   ↑ ↓ cadence",23,Color("a1b3ce"))
 	bottom.add_child(transport_label)
 	menu_panel = PanelContainer.new()
 	menu_panel.position = Vector2(445,225)
@@ -261,6 +262,7 @@ func _start() -> void:
 	total_score=0
 	total_hits=0
 	total_misses=0
+	totals_by_type = {"pulse":0,"flow":0,"charge":0}
 	result_rows.clear()
 	local_mode = songs.selected > 0
 	index = maxi(0,songs.selected-1)
@@ -380,7 +382,7 @@ func _process(delta: float) -> void:
 	rider.step(rules,delta)
 	rules.advance(clock,rider.rpm,rider.resistance,rider.watts,true)
 	highway.clock = clock
-	highway.status = "Auto rider · following chart" if rider.automatic else "Steer to the next lane · cadence and power are bonuses"
+	highway.status = "Auto rider · following chart" if rider.automatic else "Pulse: lane · Flow: cadence · Charge: power"
 	highway.score = total_score + roundi(rules.earned)
 	highway.queue_redraw()
 	score_label.text = "SCORE  %d" % highway.score
@@ -392,6 +394,8 @@ func _finish_track() -> void:
 	total_score += roundi(rules.earned)
 	total_hits += rules.hits
 	total_misses += rules.misses
+	for kind in totals_by_type:
+		totals_by_type[kind] += roundi(rules.type_points[kind])
 	result_rows.append("%s  ·  %d pts  ·  %d%%" % [str(chart.title).left(45),roundi(rules.earned),roundi(rules.accuracy()*100)])
 	if is_playlist and index+1 < tracks.size():
 		index+=1
@@ -404,7 +408,7 @@ func _finish_track() -> void:
 	highway.status = "Ride complete"
 	highway.queue_redraw()
 	menu_title.text = "Ride complete"
-	menu_hint.text = "%d points   ·   %d hits   ·   %d misses\n%s" % [total_score,total_hits,total_misses,"\n".join(result_rows.slice(-5))]
+	menu_hint.text = "%d points · %d hits · %d misses\nPulse %d · Flow %d · Charge %d\n%s" % [total_score,total_hits,total_misses,totals_by_type.pulse,totals_by_type.flow,totals_by_type.charge,"\n".join(result_rows.slice(-5))]
 	menu_panel.show()
 	start_button.text = "RIDE AGAIN  →"
 	pause_button.disabled = true

@@ -42,7 +42,7 @@ private playlist manifest, but not the audio files.
 
 Select any of the four visual themes and independent workout and game
 difficulty settings before starting. Scores, combo and accuracy use the
-shared BeatRide rules. Steering to the correct lane while pedaling now scores independently of the displayed target cadence; cadence and power award bonuses. Standard Studio charts mark every other beat except for lane-change gaps, with at least 2.5 seconds to adjust resistance. The highway shows a countdown when a lane change is next. Simulated wattage is a fictional effort signal and
+shared BeatRide rules. Pulse scores correct steering while pedaling, Flow (cyan) scores time inside the cadence range, and Charge (gold) scores time at or above the displayed power target. Flow and Charge need 65% qualifying time, and award proportionally up to 100 base points. Pulse awards 80–120 depending on lane. Combo increases up to 2×. Separate Pulse/Flow/Charge totals appear in the results. Existing manifests automatically receive mixed challenge types without changing marker timestamps or lane-change gaps; explicit kind fields can specify challenges. The prototype does not yet offer branching routes or per-song saved bests. Standard Studio charts mark every other beat except for lane-change gaps, with at least 2.5 seconds to adjust resistance. The highway shows a countdown when a lane change is next. Simulated wattage is a fictional effort signal and
 must not be used for real workout calibration. Automatic demonstration
 does not represent a real effort or personal-best result.
 
